@@ -89,3 +89,35 @@ def test_generate_scenarios_reports_missing_input(tmp_path):
 
     assert not summary.success
     assert "输入路径不存在" in summary.error
+
+
+def test_generate_scenarios_selects_workbook_and_sheet(tmp_path):
+    config = generation_config(tmp_path)
+    selected = tmp_path / "outside" / "selected.xlsx"
+    selected.parent.mkdir()
+    selected.touch()
+    translator = Mock()
+    translator.get_untranslatable_count.return_value = 0
+
+    with (
+        patch(
+            "core.scenario_generation.service.ParamTranslator",
+            return_value=translator,
+        ),
+        patch.object(ScenarioGenerationService, "create_processor", return_value=Mock()),
+        patch.object(ScenarioGenerationService, "generate_workbook") as process_file,
+    ):
+        summary = generate_scenarios(
+            config,
+            workbook_path=selected,
+            sheet_name="Chapter 1",
+        )
+
+    assert summary.success
+    assert summary.total_files == 1
+    process_file.assert_called_once_with(
+        selected,
+        process_file.call_args.args[1],
+        sheet_name="Chapter 1",
+        output_dir=config.paths.output_dir / "指定导出" / "selected",
+    )

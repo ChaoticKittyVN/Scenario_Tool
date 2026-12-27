@@ -68,6 +68,24 @@ class MainWindowUI:
         input_layout.addWidget(self.scenario_input_btn)
         config_layout.addLayout(input_layout)
 
+        # Optional workbook and worksheet filter.
+        workbook_layout = QHBoxLayout()
+        workbook_layout.addWidget(QLabel("指定工作簿:"))
+        self.scenario_workbook_edit = QLineEdit()
+        self.scenario_workbook_edit.setReadOnly(True)
+        self.scenario_workbook_edit.setPlaceholderText("留空则处理输入目录中的全部工作簿")
+        workbook_layout.addWidget(self.scenario_workbook_edit)
+        self.scenario_workbook_btn = QPushButton("选择...")
+        workbook_layout.addWidget(self.scenario_workbook_btn)
+        workbook_layout.addWidget(QLabel("工作表:"))
+        self.scenario_sheet_combo = QComboBox()
+        self.scenario_sheet_combo.addItem("全部工作表", None)
+        self.scenario_sheet_combo.setEnabled(False)
+        workbook_layout.addWidget(self.scenario_sheet_combo)
+        self.scenario_clear_workbook_btn = QPushButton("清除")
+        workbook_layout.addWidget(self.scenario_clear_workbook_btn)
+        config_layout.addLayout(workbook_layout)
+
         # 输出目录
         output_layout = QHBoxLayout()
         output_layout.addWidget(QLabel("输出目录:"))

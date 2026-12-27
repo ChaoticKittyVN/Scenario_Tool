@@ -17,14 +17,26 @@ class ScenarioGeneratorWorker(QThread):
     progress = Signal(str)  # 进度信息
     finished = Signal(bool, str)  # 完成信号 (成功, 消息)
 
-    def __init__(self, config: AppConfig):
+    def __init__(
+        self,
+        config: AppConfig,
+        workbook_path=None,
+        sheet_name=None,
+    ):
         super().__init__()
         self.config = config
+        self.workbook_path = workbook_path
+        self.sheet_name = sheet_name
 
     def run(self):
         """执行脚本生成"""
         try:
-            summary = generate_scenarios(self.config, self.progress.emit)
+            summary = generate_scenarios(
+                self.config,
+                self.progress.emit,
+                workbook_path=self.workbook_path,
+                sheet_name=self.sheet_name,
+            )
             if summary.error:
                 self.finished.emit(False, summary.error)
             elif summary.success:
@@ -58,7 +70,7 @@ class ScenarioController(QObject):
         self.config = config
         self.worker = None
 
-    def generate_scripts(self, config=None):
+    def generate_scripts(self, config=None, workbook_path=None, sheet_name=None):
         """生成脚本"""
         if self.worker and self.worker.isRunning():
             logger.warning("脚本生成正在进行中")
@@ -67,7 +79,11 @@ class ScenarioController(QObject):
         # 添加日志处理器
         logger.addHandler(self.main_window.scenario_log_handler)
 
-        self.worker = ScenarioGeneratorWorker(config or self.config)
+        self.worker = ScenarioGeneratorWorker(
+            config or self.config,
+            workbook_path=workbook_path,
+            sheet_name=sheet_name,
+        )
         self.worker.progress.connect(self._on_progress)
         self.worker.finished.connect(self._on_finished)
         self.worker.start()
