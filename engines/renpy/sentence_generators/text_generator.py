@@ -55,7 +55,7 @@ class TextGenerator(BaseSentenceGenerator):
         lines = []
 
         # 处理窗口显示
-        if window in [WindowMode.SHOW.value, WindowMode.SHOW_AND_HIDE.value] or (trans in ["新场景", "局部转场"] and trans_sub not in ["开始", "过渡", "开场"]):
+        if window in [WindowMode.SHOW.value, WindowMode.SHOW_AND_HIDE.value] or (trans in ["新场景", "局部转场", "立绘转场"] and trans_sub not in ["开始", "过渡"]):
             lines.append("window show")
 
         # 处理对话文本
@@ -68,6 +68,10 @@ class TextGenerator(BaseSentenceGenerator):
                     #
                 elif character_name == SpecialName.LABEL_COMMAND.value:
                     lines.append(f"label {text}:")
+                elif character_name == SpecialName.CHOICE_COMMAND.value:
+                    lines.append(f'    "{text}":')
+                elif character_name == SpecialName.JUMP_COMMAND.value:
+                    lines.append(f"jump {text}")
                 else:
                     raise ValueError(f"不支持的特殊说话者：{character_name}。")
             else:

@@ -3,6 +3,7 @@ Ren'Py Character Generator
 生成角色立绘相关命令
 """
 from core.base_sentence_generator import BaseSentenceGenerator
+from engines.renpy.layered_image import compose_layered_image
 
 
 class CharacterGenerator(BaseSentenceGenerator):
@@ -45,6 +46,15 @@ class CharacterGenerator(BaseSentenceGenerator):
         "Atr1": {},
         "Atr2": {},
         "Atr3": {},
+        "Posture": {},
+        "Emotion": {},  # Per-pose presets come from variant_data, not a global translation.
+        "Body": {},
+        "Eyes": {},
+        "Eyebrow": {},
+        "Mouth": {},
+        "Hair": {},
+        "Eyewear": {},
+        "State": {},
         "SpriteAt": {
             "translate_type": "Transform",
             "format": " at {value}"
@@ -86,7 +96,13 @@ class CharacterGenerator(BaseSentenceGenerator):
         if not self.can_process(data):
             return None
 
-        data = self.do_translate(data)
+        # Only projects with an explicit pose catalogue opt into layered sprites.
+        if data.get("Character") and getattr(self.translator, "mappings", {}).get("LayeredImage"):
+            image = compose_layered_image(data, self.translator)
+            data = self.do_translate({k: v for k, v in data.items() if k != "Character"})
+            data["Character"] = image
+        else:
+            data = self.do_translate(data)
         lines = []
 
         if self.exists_param("Character", data) or self.exists_param("Sprite", data):

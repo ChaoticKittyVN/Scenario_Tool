@@ -44,6 +44,9 @@ class BackgroundGenerator(BaseSentenceGenerator):
             "translate_type": "BackTransform",
             "format": " at {value}"
         },
+        "AtAtr": {
+            "format": "({value})"
+        },
         "Onlayer": {
             "translate_type": "Layer",
             "format": " onlayer {value}"
@@ -86,7 +89,7 @@ class BackgroundGenerator(BaseSentenceGenerator):
         data = self.do_translate(data)
         lines = []
 
-        if self.get_value("TransScene", data) not in ["转场组件", "转黑", "转白"] and self.get_value("TransSub", data) not in ["结束", "过渡", "开场"]:
+        if self.exists_param("TransScene", data) and self.get_value("TransScene", data) not in ["转场组件", "转黑", "转白"] and self.get_value("TransSub", data) not in ["结束", "过渡", "开场"]:
             lines.append("window hide")
 
         if self.exists_param("Background", data) or self.exists_param("Event", data):
@@ -95,7 +98,7 @@ class BackgroundGenerator(BaseSentenceGenerator):
 
             # 构建场景命令
             command = self.get_value("Command", data, use_default=True) + " "
-            if self.get_value("TransScene", data) in ["新场景"]:
+            if self.get_value("TransScene", data) in ("新场景", "立绘转场"):
                 command = "scene "
 
             image = background or event
@@ -107,6 +110,9 @@ class BackgroundGenerator(BaseSentenceGenerator):
 
             # 添加位置
             at = self.get_sentence("At", data)
+
+            if self.exists_param("AtAtr", data):
+                at += self.get_sentence("AtAtr", data)
 
             # 添加图层
             onlayer = self.get_sentence("Onlayer", data)

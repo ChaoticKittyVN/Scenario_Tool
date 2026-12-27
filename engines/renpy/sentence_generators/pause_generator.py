@@ -41,10 +41,16 @@ class PauseGenerator(BaseSentenceGenerator):
         trans = self.get_value("TransScene", data)
         trans_sub = self.get_value("TransSub", data)
 
-        trans_pause = self.get_value("TransPause", data)
+        trans_pause = self.get_value("TransPause", data).strip()
 
-        if trans_pause and trans_pause != "0":
-            lines.append(f"pause {trans_pause}")
+        # 留空才用预设。显式零只取消转场停顿，不影响下方独立的 Pause。
+        if trans_pause:
+            try:
+                skip_pause = float(trans_pause) == 0
+            except ValueError:
+                skip_pause = False  # 原样保留 Ren'Py 表达式
+            if not skip_pause:
+                lines.append(f"pause {trans_pause}")
         elif trans_sub not in ["开始"]:
             if trans in ["局部转场", "立绘转场"]:
                 lines.append("pause 0.5")

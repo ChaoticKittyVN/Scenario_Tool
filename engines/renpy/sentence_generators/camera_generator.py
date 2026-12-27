@@ -17,7 +17,7 @@ class CameraGenerator(BaseSentenceGenerator):
             "format": " {value}"
         },
         "CameraAt": {
-            "translate_type": "Transform",
+            "translate_type": "CameraTransform",
             "format": " at {value}"
         },
         "Zoom": {

@@ -89,6 +89,10 @@ class ParameterSheetSyncMixin:
                     param_type: workbook_validation_data.get(param_type, [])
                     for param_type in all_params
                 }
+                if self.engine_type == "renpy" and "LayeredImage" in workbook_validation_data:
+                    parameter_data.update(
+                        (k, v) for k, v in workbook_validation_data.items() if k.startswith("LI_")
+                    )
                 try:
                     success = excel_writer.update_parameter_sheet(
                         excel_file,
@@ -201,6 +205,10 @@ class ParameterSheetSyncMixin:
         try:
             self._load_audio_sources()
             validation_data = self.collect_validation_data(param_file, variant_file)
+            if self.engine_type == "renpy" and "LayeredImage" in validation_data:
+                from engines.renpy.layered_image import layered_dropdowns
+                presets = self.read_param_file(variant_file, skip_template=False) if variant_file else {}
+                validation_data.update(layered_dropdowns(self.read_param_file(param_file), presets))
             if not validation_data:
                 logger.warning("未能收集到验证数据，跳过演出表格更新")
                 return True
