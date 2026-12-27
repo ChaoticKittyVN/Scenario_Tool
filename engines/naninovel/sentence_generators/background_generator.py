@@ -49,8 +49,14 @@ class BackgroundGenerator(BaseSentenceGenerator):
             "format":" pose:{value}",
             "translate_type": "BackPose",
         },
+        "BackPoseSub": {
+            "translate_type": "BackPoseSub",
+        },
         "BackScale": {
             "format":" scale:{value}"
+        },
+        "BackPosition": {
+            "format":" position:{value}"
         },
         "BackPos": {
             "format":" pos:{value}"
@@ -174,7 +180,15 @@ class BackgroundGenerator(BaseSentenceGenerator):
             # 添加位置和缩放变换
             pose = self.get_sentence("BackPose", data)
 
-            pos = self.get_sentence("BackPos", data)
+            if self.exists_param("BackPoseSub", data):
+                pose += self.get_value("BackPoseSub", data)
+
+            if self.exists_param("BackPos", data):
+                pos = self.get_sentence("BackPos", data)
+            elif self.exists_param("BackPosition", data):
+                pos = self.get_sentence("BackPosition", data)
+            else:
+                pos = ""
             
             scale = self.get_sentence("BackScale", data)
 

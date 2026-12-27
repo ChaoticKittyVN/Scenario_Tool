@@ -69,10 +69,10 @@ class EffectGenerator(BaseSentenceGenerator):
             wait = self.get_sentence("EffectWait", data).lower()
             match effect:
                 case "blur":
-                    power = self.get_sentence("EffectPower", data)
+                    power = self.get_sentence("Power", data)
                     line = f"{command}@blur {id_}{power}{wait}{time}"
                 case "shake":
-                    power = self.get_sentence("EffectPower", data)
+                    power = self.get_sentence("Power", data)
                     count = f" count:{self.get_value('EffectAtr1', data)}"
                     line = f"{command}@shake {id_}{power}{count}{wait}{time}"
                 case _:
@@ -81,3 +81,29 @@ class EffectGenerator(BaseSentenceGenerator):
             lines.append(line)
 
         return lines
+
+
+class ScreenEffectGenerator(BaseSentenceGenerator):
+    """屏幕特效生成器：原样输出整条预置特效命令"""
+
+    param_config = {
+        "ScreenEffect": {
+            "translate_type": "PackedEffect",
+        },
+    }
+
+    @property
+    def category(self):
+        return "ScreenEffect"
+
+    @property
+    def priority(self) -> int:
+        # 在背景/立绘相关命令之后输出
+        return 400
+
+    def process(self, data):
+        if not self.exists_param("ScreenEffect", data):
+            return []
+
+        translated = self.do_translate(data)
+        return [self.get_value("ScreenEffect", translated)]

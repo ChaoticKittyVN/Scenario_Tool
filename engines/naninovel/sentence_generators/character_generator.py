@@ -38,6 +38,10 @@ class CharacterGenerator(BaseSentenceGenerator):
             "format": " pose:{value}"
         },
 
+        "PoseSub": {
+            "translate_type": "PoseSub",
+        },
+
         "Position": {
             "format": " position:{value}"
         },
@@ -206,7 +210,10 @@ class CharacterGenerator(BaseSentenceGenerator):
 
             # 添加姿势
             pose = self.get_sentence("Pose", data)
-            
+
+            if self.exists_param("PoseSub", data):
+                pose += self.get_value("PoseSub", data)
+
             # 添加位置
             position = self.get_sentence("Position", data)
             
@@ -241,6 +248,8 @@ class CharacterGenerator(BaseSentenceGenerator):
         if self.animation_calculate_mode:
             if self.exists_param("Pose", data):
                 pose = self.get_value("Pose", data)
+                if self.exists_param("PoseSub", data):
+                    pose += self.get_value("PoseSub", data)
                 self.char_pose_cache[char] = pose
 
 
