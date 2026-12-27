@@ -1,0 +1,4 @@
+interface:
+  display_name: "ChaoticKitty 演出工具"
+  short_description: "读取演出表、盘点资源、生成审阅页，并规划和核验工作簿修改"
+  default_prompt: "使用 $chaotic-vn-cks-tools 检查指定演出表，按任务选择仓库命令并核对结果。"

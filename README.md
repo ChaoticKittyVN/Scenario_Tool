@@ -2,6 +2,8 @@
 
 视觉小说脚本生成工具，支持从 Excel 表格生成 Ren'Py、Naninovel 和 Utage 引擎脚本。
 
+Agent 可从仓库根目录运行 `python -m agent_tools --help` 读取演出表、盘点资源、生成离线审阅页、规划及核验 Excel 修改。详见 [Agent 工具箱](agent_tools/README.md)。
+
 ---
 
 ## ✨ 核心特性

@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>演出审阅</title>
+<style>
+:root{--paper:#f5f3ed;--ink:#16373b;--muted:#536d70;--green:#03665d;--sep:#d3deda;--warm:#994925}
+*{box-sizing:border-box}body{margin:auto;max-width:1080px;padding:36px 22px 70px;font:16px/1.65 "Microsoft YaHei",sans-serif;background:var(--paper);color:var(--ink);overflow-wrap:anywhere}
+h1,h2,h3{font-family:Georgia,SimSun,serif;line-height:1.35;margin:10px 0}p{margin:7px 0;white-space:pre-wrap}small,.sub{font-size:13px;color:var(--muted)}header small{letter-spacing:2px}
+button,select,input,textarea{font:inherit;font-size:14px;padding:7px 10px;border-radius:6px;background:white;color:var(--ink);border:1px solid #abc1bf;max-width:100%}
+button,select,summary{cursor:pointer}button:hover,select:hover{border-color:var(--green)}#save{background:var(--green);color:white;border-color:var(--green)}
+nav{position:sticky;top:0;background:var(--paper);padding:12px 0;z-index:2;border-bottom:1px solid #bdcfca}
+.line{display:flex;flex-wrap:wrap;align-items:center;gap:8px}nav .line+.line{margin-top:8px}#search{flex:auto;width:160px}#jump{max-width:260px}
+section,aside{padding:22px 26px;border:1px solid var(--sep);border-radius:12px;background:#fffefa;margin-top:18px;scroll-margin:150px}aside{background:#e4efea}
+#counts{display:flex;gap:12px;flex-wrap:wrap;margin:18px 0}#counts div{padding:12px 16px;border-left:3px solid var(--green);background:#e2ece8;flex:auto}
+progress{accent-color:var(--green);width:110px}summary{color:var(--green);font-weight:bold;padding:10px 0}article{border-top:1px solid var(--sep);padding:19px 0;scroll-margin:160px}
+.tag{color:var(--warm);background:#f8e9db;border-radius:6px;padding:3px 7px;font-size:13px;margin-left:8px}
+.row{display:flex;align-items:center;gap:18px;margin:8px 0}.body{flex:1}blockquote{margin:10px 0;padding:6px 12px;border-left:3px solid #cd925d;background:#faf5ed;white-space:pre-wrap}
+.faces,.views{display:grid;grid-template-columns:1fr 1fr;gap:8px}.faces{width:272px;max-width:100%}.views{margin:16px 0}figure{margin:0;overflow:hidden;background:#e8f0ee;text-align:center;border-radius:8px;font-size:13px;padding:7px}figure+figure{background:#f9eee3}
+img{display:block;width:100%;height:122px;object-fit:contain;cursor:zoom-in}.views img{height:auto}dialog{max-width:95vw;background:#edf1ef;border:none;border-radius:12px}dialog img{height:auto;max-height:78vh;cursor:zoom-out}dialog::backdrop{background:#142b30b5}
+.decision{display:flex;gap:10px;margin-top:13px}.decision input{min-width:0;flex:1}.decision select{color:var(--green);font-weight:bold}
+[data-state="需修改"] select{color:#9c4718}[data-state="未审"] select{color:var(--muted)}
+#notice{color:var(--warm);font-size:14px}strong{color:var(--green)}[hidden]{display:none!important}
+@media(max-width:720px){body{padding:20px 12px}h1{font-size:24px}section,aside{padding:15px}.row{flex-direction:column;align-items:flex-start;gap:6px}nav{position:static}section,article{scroll-margin:10px}#jump{max-width:100%}.views{grid-template-columns:1fr}.decision{flex-wrap:wrap}.decision input{flex-basis:160px}}
+@media print{nav,button,dialog{display:none}article{break-inside:avoid}}
+</style></head><body>
+<header><small>CHAOTIC　 /　 演出审阅</small><h1 id="title"></h1><p id="intro"></p><p class="sub" id="basis"></p></header>
+<div id="counts"></div>
+<nav>
+<div class="line"><select id="jump" aria-label="跳到场次"><option value="">跳到场次…</option></select>
+<select id="kind" aria-label="类别"><option value="">全部类别</option></select>
+<select id="status" aria-label="状态"><option value="">全部状态</option></select>
+<label><input id="priority" type="checkbox">优先场次</label>
+<input id="search" type="search" placeholder="角色、台词、行号、场次" aria-label="搜索"></div>
+<div class="line"><button id="toggle">全部展开</button><button id="load">导入意见</button><input id="file" type="file" accept=".json" hidden>
+<button id="save">导出意见</button><progress id="meter" aria-label="审阅进度"></progress><small id="progress"></small></div>
+<div id="notice" role="status"></div>
+</nav>
+<p class="sub">点击图片可放大。选择仅在当前页暂存，关闭前请导出意见，下次可导入续审。导出包含全部条目，不会修改项目。</p>
+<main></main><aside id="notes" hidden></aside>
+<dialog id="zoom"><button>关闭</button><img alt=""><p></p></dialog>
+<script>
+"use strict";
+const {plan:p,blobs}=/*REVIEW_DATA*/;
+const $=id=>document.getElementById(id);
+function add(parent,tag,str,cls){
+  const el=document.createElement(tag);
+  if(str!=null)el.textContent=str;
+  if(cls)el.className=cls;
+  parent.append(el);return el;
+}
+const entries=new Map(), scenes=[], kinds=new Set(), cache=new Map();
+let dirty=false;
+document.title=$("title").textContent=p.title;$("intro").textContent=p.intro||"";
+$("basis").textContent=p.basis+"　·　"+p.revision.slice(0,12);
+for(const [g,totals] of Object.entries(p.stats)){
+  const box=add($("counts"),"div");add(box,"b",g);
+  add(box,"div",Object.entries(totals).map(([k,v])=>k+" "+v).join("　"),"sub");
+}
+const zoom=$("zoom");zoom.onclick=()=>zoom.close();
+function pair(parent,item){
+  const wrap=add(parent,"div",null,item.kind==="差分"?"faces":"views");
+  item.pair.forEach((ref,i)=>{
+    const fig=add(wrap,"figure");add(fig,"small",i?(item.right||"建议"):(item.left||"原版"));
+    if(ref===null){add(fig,"p","无图");return}
+    const m=p.media[ref];
+    if(!cache.has(m.blob)){
+      const pic=document.createElement("img");pic.loading="lazy";pic.src=blobs[m.blob];cache.set(m.blob,pic);
+    }
+    const img=cache.get(m.blob).cloneNode();img.alt=m.label;img.tabIndex=0;img.role="button";
+    img.onclick=()=>{
+      const large=zoom.querySelector("img");large.src=img.src;large.alt=m.label;
+      zoom.querySelector("p").textContent=[ref,m.label,m.note].filter(Boolean).join(" · ");zoom.showModal();
+    };
+    img.onkeydown=e=>{if(e.key==="Enter")img.click()};
+    fig.append(img);add(fig,"figcaption",m.label);if(m.note)add(fig,"small",m.note);
+  });
+}
+function makeEntry(parent,scene,item){
+  const el=add(parent,"article");kinds.add(item.kind);
+  add(el,"strong",[item.at,item.actor,item.kind,item.action].filter(Boolean).join("　·　"));
+  if(item.context)add(el,"p",item.context,"sub");
+  if(item.quote)add(el,"blockquote",item.quote);
+  const row=add(el,"div",null,"row");
+  if(item.pair&&item.kind==="差分")pair(row,item);
+  const body=add(row,"div",null,"body");
+  add(body,"p",(item.left||"原版")+"　"+item.before,"sub");
+  add(body,"b",(item.right||"建议")+"　"+item.after);
+  add(body,"p",item.why);
+  if(item.pair&&item.kind!=="差分")pair(el,item);
+  if(item.gap)add(el,"p",item.gap,"sub");
+  const controls=add(el,"div",null,"decision");
+  const state=add(controls,"select");state.setAttribute("aria-label",item.at+" 审阅意见");
+  for(const s of p.states)state.add(new Option(s,s));
+  const comment=add(controls,"input");comment.placeholder="备注或修改要求";comment.setAttribute("aria-label",item.at+" 备注");
+  el.dataset.state=p.states[0];
+  state.onchange=()=>{dirty=true;el.dataset.state=state.value;refresh()};
+  comment.oninput=()=>{dirty=true};
+  const e={item,el,state,comment,hay:JSON.stringify(item).toLowerCase()};
+  entries.set(item.id,e);return e;
+}
+for(const scene of p.scenes){
+  const el=add(document.querySelector("main"),"section");
+  add(el,"small",scene.group+"　/　"+scene.source);
+  if(scene.priority)add(el,"b","优先","tag");
+  add(el,"h2",scene.title);add(el,"p",scene.note);
+  const groups=new Map();
+  for(const item of scene.items||[]){
+    const k=item.kind;
+    if(!groups.has(k)){
+      const box=add(el,"details");box.open=k!=="差分";
+      groups.set(k,{box,title:add(box,"summary"),list:[]});
+    }
+    const group=groups.get(k);group.list.push(makeEntry(group.box,scene,item));
+  }
+  $("jump").add(new Option(scene.title,String(scenes.length)));
+  scenes.push({scene,groups,el,hay:[scene.title,scene.group,scene.source,scene.note].join(" ").toLowerCase()});
+}
+for(const kind of kinds)$("kind").add(new Option(kind,kind));
+for(const state of p.states)$("status").add(new Option(state,state));
+if(p.notes?.length){$("notes").hidden=false;add($("notes"),"h2","衔接与复核");for(const n of p.notes)add($("notes"),"p",n)}
+function refresh(){
+  const q=$("search").value.trim().toLowerCase(),k=$("kind").value,s=$("status").value;
+  let visible=0,done=0;
+  for(const {scene,groups,el,hay} of scenes){
+    const pass=!$("priority").checked||scene.priority;
+    let count=0;
+    for(const [kind,{box,list,title}] of groups){
+      let n=0;
+      for(const e of list){
+        if(e.state.value!==p.states[0])done++;
+        e.el.hidden=!(pass&&(!s||s===e.state.value)&&(!k||k===kind)&&(hay.includes(q)||e.hay.includes(q)));
+        if(!e.el.hidden)n++;
+      }
+      box.hidden=!n;title.textContent=kind+" · "+n;count+=n;
+      if(q||k||s)box.open=true;
+    }
+    el.hidden=!count && !(!groups.size&&pass&&!k&&!s&&hay.includes(q));
+    visible+=count;
+  }
+  $("progress").textContent=`已审 ${done} / ${entries.size}　筛选 ${visible} 条`;
+  $("meter").max=entries.size||1;$("meter").value=done;
+}
+for(const id of ["priority","status","kind","search"])$(id).oninput=refresh;
+function clearFilters(){
+  for(const id of ["status","kind","search"])$(id).value="";
+  $("priority").checked=false;refresh();
+}
+$("jump").onchange=()=>{
+  const target=scenes[Number($("jump").value)];if(!target)return;
+  clearFilters();target.el.scrollIntoView();$("jump").value="";
+};
+$("toggle").onclick=()=>{
+  const all=[...document.querySelectorAll("section:not([hidden]) details:not([hidden])")];
+  const open=all.some(x=>!x.open);
+  for(const x of all)x.open=open;
+  $("toggle").textContent=open?"全部收起":"全部展开";
+};
+function exportData(){
+  const decisions=[];
+  for(const [id,e] of entries){
+    const state=e.state.value, comment=e.comment.value;
+    if(state==="需修改"&&!comment.trim()){
+      clearFilters();e.el.closest("details").open=true;e.el.scrollIntoView();e.comment.focus();
+      throw Error("请为“需修改”填写一句修改要求。");
+    }
+    decisions.push({id,state,comment});
+  }
+  return {schema:p.schema,revision:p.revision,title:p.title,decisions};
+}
+function restore(data){
+  if(data.schema!==p.schema||data.revision!==p.revision)throw Error("意见版本不匹配，请打开原审阅页。");
+  const seen=new Set();
+  if(!Array.isArray(data.decisions)||data.decisions.length!==entries.size)throw Error("条目数量不一致。");
+  for(const {id,state,comment} of data.decisions){
+    if(seen.has(id)||!entries.has(id)||!p.states.includes(state)||typeof comment!=="string"||
+       (state==="需修改"&&!comment.trim()))throw Error("意见内容无效，未导入。");
+    seen.add(id);
+  }
+  if(dirty&&!confirm("导入会替换当前未导出的意见，继续吗？"))return;
+  for(const {id,state,comment} of data.decisions){
+    const e=entries.get(id);e.state.value=state;e.comment.value=comment;e.el.dataset.state=state;
+  }
+  dirty=false;refresh();$("notice").textContent="已导入同版本意见。";
+}
+$("save").onclick=()=>{
+  try{
+    const data=exportData();
+    const a=document.createElement("a");
+    const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+    a.href=url;a.download="演出意见-"+p.revision.slice(0,12)+".json";a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);dirty=false;
+    $("notice").textContent="已请求导出，请确认下载目录中有意见文件。";
+  }catch(e){$("notice").textContent=e.message}
+};
+$("load").onclick=()=>$("file").click();
+$("file").onchange=async()=>{
+  try{if($("file").files[0])restore(JSON.parse(await $("file").files[0].text()))}
+  catch(e){$("notice").textContent="导入失败："+e.message}
+  finally{$("file").value=""}
+};
+window.addEventListener("beforeunload",e=>{if(dirty){e.preventDefault();e.returnValue=true}});
+refresh();
+</script></body></html>
