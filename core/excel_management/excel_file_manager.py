@@ -23,7 +23,7 @@ class ExcelFileManager:
     负责Excel文件的读取、缓存和工作表管理
     """
     
-    def __init__(self, cache_enabled: bool = True):
+    def __init__(self, cache_enabled: bool = True, *, keep_default_na: bool = True):
         """
         初始化Excel文件管理器
         
@@ -32,6 +32,7 @@ class ExcelFileManager:
         """
         self._file_cache: Dict[Path, Dict[str, pd.DataFrame]] = {}
         self.cache_enabled = cache_enabled
+        self.keep_default_na = keep_default_na
 
     @handle_excel_operation
     def load_excel(self, file_path: Path) -> Dict[str, pd.DataFrame]:
@@ -61,7 +62,7 @@ class ExcelFileManager:
         logger.debug(f"加载Excel文件: {file_path}")
         try:
             # 读取所有工作表，所有列作为字符串类型处理
-            data = pd.read_excel(file_path, sheet_name=None, dtype=str)
+            data = pd.read_excel(file_path, sheet_name=None, dtype=str, keep_default_na=self.keep_default_na)
             
             # 清理数据：将NaN转换为空字符串
             for sheet_name, df in data.items():

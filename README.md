@@ -1,6 +1,6 @@
 # ChaoticKitty Scenario Tool
 
-用 Excel 编排视觉小说演出，生成 Ren'Py、Naninovel 或 Utage 脚本。演出人员可以从图形界面选择工作簿和章节，团队的 Agent 也可以用仓库自带的命令查表、核对资源、生成审阅页和执行明确的修改。
+用 Excel 编排视觉小说演出，生成 Ren'Py、Naninovel、Utage 脚本或 [LetsGal Studio 4 原生章节](docs/letsgal-code-engine.md)。演出人员可以从图形界面选择工作簿和章节，团队的 Agent 也可以用仓库自带的命令查表、核对资源、生成审阅页和执行明确的修改。
 
 [当前代码版本](VERSION) · [更新日志](CHANGELOG.md) · [Agent 工具箱](agent_tools/README.md) · [项目同步与初始化](docs/sync-agent-tools.md)
 
@@ -74,7 +74,7 @@ scenario_tool/
 ├── templates/team/ # Project templates
 ├── core/           # 核心框架
 │   └── excel_management       # Excel表格操作类
-├── engines/        # 引擎实现（Ren'Py、Naninovel、Utage）
+├── engines/        # 引擎实现（Ren'Py、Naninovel、Utage、LetsGal）
 ├── gui/            # GUI 界面
 ├── tests/          # 测试代码
 ├── docs/           # 文档

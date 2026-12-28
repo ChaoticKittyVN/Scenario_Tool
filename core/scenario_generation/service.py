@@ -53,7 +53,9 @@ class ScenarioGenerationService:
         processor_factory: Optional[Callable[[], Any]] = None,
     ) -> None:
         self.config = config
-        self.excel_manager = excel_manager or ExcelFileManager(cache_enabled=True)
+        self.excel_manager = excel_manager or ExcelFileManager(
+            cache_enabled=True, keep_default_na=getattr(config.engine, "keep_default_na", True)
+        )
         self.output_manager = output_manager or OutputManager.create_default()
         self.translator = translator or ParamTranslator(
             module_file=str(config.paths.param_config_dir / "param_mappings.py"),
@@ -255,6 +257,17 @@ class ScenarioGenerationService:
         output_path = target_output_dir / self.config.engine.get_output_filename(sheet)
         return self.write_output(commands, output_path, OutputFormat.TEXT)
 
+    def _selected_sheets(self, files, sheet_name):
+        for path in files:
+            workbook = self.load_workbook(path)
+            if sheet_name is not None:
+                if sheet_name not in workbook:
+                    raise ExcelDataError(f"工作表不存在: {sheet_name} ({path.name})")
+                workbook = {sheet_name: workbook[sheet_name]}
+            for name, frame in workbook.items():
+                if name != SheetName.PARAM_SHEET.value:
+                    yield path, name, frame
+
     def generate_workbook(
         self,
         file_path: Path,
@@ -264,15 +277,15 @@ class ScenarioGenerationService:
     ) -> bool:
         try:
             logger.info(f"开始处理文件: {file_path.name}")
-            excel_data = self.load_workbook(file_path)
-            if sheet_name is not None:
-                if sheet_name not in excel_data:
-                    raise ExcelDataError(f"工作表不存在: {sheet_name} ({file_path.name})")
-                excel_data = {sheet_name: excel_data[sheet_name]}
+            sheets = self._selected_sheets([file_path], sheet_name)
+            exporter = getattr(self.config.engine, "batch_exporter", None)
+            if callable(exporter):
+                return exporter(self.config, runtime, sheets, output_dir or self.config.paths.output_dir,
+                                self.output_manager)
             excel_outputs: Optional[dict[str, list[Any]]] = (
                 {} if is_excel_output(self.config.engine) else None
             )
-            for sheet, dataframe in excel_data.items():
+            for _, sheet, dataframe in sheets:
                 self.generate_sheet(
                     runtime,
                     file_path.stem,
@@ -339,13 +352,28 @@ class ScenarioGenerationService:
         progress(f"准备生成 {len(excel_files)} 个文件")
 
         # Preserve the existing production behavior: one processor per batch.
-        self.config.paths.ensure_dirs_exist()
+        exporter = getattr(self.config.engine, "batch_exporter", None)
+        if not callable(exporter):
+            self.config.paths.ensure_dirs_exist()
         runtime = self.create_runtime()
+        target_output_dir = self.config.paths.output_dir
+        if workbook_path is not None:
+            target_output_dir = target_output_dir / "指定导出" / excel_files[0].stem
+        if callable(exporter):
+            try:
+                sheets = self._selected_sheets(excel_files, sheet_name)
+                exporter(self.config, runtime, sheets, target_output_dir, self.output_manager)
+                summary.succeeded_files = len(excel_files)
+            except Exception as exc:
+                summary.error = str(exc)
+                summary.failed_files = len(excel_files)
+                logger.error(f"批次生成失败：{exc}")
+            self._finalize_translation_report(summary)
+            progress(summary.error or f"完成 {len(excel_files)} 个工作簿的生成")
+            return summary
+        if workbook_path is not None:
+            target_output_dir.mkdir(parents=True, exist_ok=True)
         for index, excel_file in enumerate(excel_files, 1):
-            target_output_dir = self.config.paths.output_dir
-            if workbook_path is not None:
-                target_output_dir = target_output_dir / "指定导出" / excel_file.stem
-                target_output_dir.mkdir(parents=True, exist_ok=True)
             progress(f"[{index}/{len(excel_files)}] 处理 {excel_file.name}")
             try:
                 self.generate_workbook(
