@@ -38,6 +38,17 @@ python -m agent_tools review agent_tools/example-review.json
 
 **项目负责人**：用上游的 `python tools/sync_agent_tools.py --target "项目仓库路径"` 查看要更新的通用文件、冲突与 Git 忽略项。新项目附加 `--init-project ferry-team --project-name "项目名称"` 可预览缺少的团队入口。先看[同步和回退说明](docs/sync-agent-tools.md)，再决定是否应用。
 
+## 样表与输出
+
+| 引擎 | 输入示例 | 默认输出 |
+| --- | --- | --- |
+| Ren'Py | [演出表格](sample_excel/Ren'Py版演出表格.xlsx) | `sample_sheet.rpy` |
+| Naninovel | [演出表格](sample_excel/Naninovel版演出表格.xlsx) | `sample_sheet.nani` |
+| LetsGal Studio 4 | [演出表格](sample_excel/LetsGal版演出表格.xlsx) | 已有章节的 `.json` 副本，例如 `sample_letsgal.json` |
+| Utage | 使用项目已有表格，宏定义见 [宏表](param_config/macro_data_utage.xlsx) | `<工作簿名>_输出脚本.xlsx` |
+
+每次只使用当前引擎的样表。首次试跑见[快速开始](docs/markdown/getting-started.md#第一个示例)。LetsGal 在没有工程时可先导出 TXT 查看指令，生成 JSON 前须匹配实际章节和资源。
+
 ## 日常制作
 
 - 维护参数和差分：用 `update_param.py` 管理源表、映射和下拉列表。可按项目启用独立音频资料、导出差分文档。

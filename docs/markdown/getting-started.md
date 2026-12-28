@@ -80,11 +80,11 @@ GUI 提供五个功能标签页：
 
 ```yaml
 engine:
-  engine_type: "renpy"  # 或 "naninovel"、"utage"
+  engine_type: "renpy"  # 或 "naninovel"、"letsgal"、"utage"
 
 # 可选：项目只保留部分引擎目录时限制可用引擎
 engines:
-  enabled: ["renpy"]
+  enabled: []
 ```
 
 ### 2. 准备数据
@@ -105,31 +105,25 @@ py generate_scenario.py
 生成的脚本保存在 `output/` 目录：
 - Ren'Py: `.rpy` 文件
 - Naninovel: `.nani` 文件
-- Utage: `.xlsx` 文件
+- LetsGal Studio 4: 默认 `.json` 章节副本，可选 `.txt` 代码视图
+- Utage: `<工作簿名>_输出脚本.xlsx`
 
 ---
 
 ## 第一个示例
 
-### 创建 Excel 文件
-
-在 `input/` 目录创建 `test.xlsx`，包含以下内容：
-
-| Note | Speaker | Text | Background |
-|------|---------|------|------------|
-| 场景1 | 旁白 | 这是一个测试 | bg_room |
-| 场景2 | 角色A | 你好！ | bg_room |
-| END | | | |
-
-### 生成脚本
+以默认的 Ren'Py 为例，先生成映射，再指定仓库中的样表导出。`--mappings-only` 不改工作簿，但会更新当前项目的映射模块。切回其他引擎后请重新生成对应映射。
 
 ```bash
-py generate_scenario.py
+python update_param.py --engine renpy --mappings-only
+python generate_scenario.py --workbook "sample_excel/Ren'Py版演出表格.xlsx" --sheet sample_sheet
 ```
 
-### 查看结果
+打开 `output/指定导出/Ren'Py版演出表格/sample_sheet.rpy`，对照样表里的备注和指令。样表用的是示例资源名，放进实际游戏前要替换为项目资源。
 
-在 `output/` 目录查看生成的脚本文件。
+- **Naninovel**：先把 `engine_type` 改成 `naninovel`，将上面两条命令中的 `renpy` 和文件名分别换为 `naninovel`、`sample_excel/Naninovel版演出表格.xlsx`。工作表名仍为 `sample_sheet`。
+- **LetsGal**：使用 `sample_letsgal` 工作表，按[章节与资源配置](../letsgal-code-engine.md)生成 JSON。仅查看样例脚本时可用 `output_format: text`。
+- **Utage**：直接使用项目已有的表格。配置 `engine_type: utage` 后，需要宏时先运行 `python update_macro.py`，再运行 `python generate_scenario.py`。输出为表格脚本。
 
 ---
 

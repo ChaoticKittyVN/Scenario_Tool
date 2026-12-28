@@ -10,7 +10,7 @@ GUI 的工具执行 Python、窗口尺寸等本机设置由 Qt 单独保存，�
 
 ```yaml
 engine:
-  engine_type: renpy  # renpy、naninovel 或 utage
+  engine_type: renpy  # renpy、naninovel、letsgal 或 utage
 ```
 
 `engines.enabled` 是可选引擎白名单：
@@ -26,6 +26,8 @@ engines:
 - 项目可以删除不需要的引擎目录，但 `engine.engine_type` 必须指向仍存在且已启用的引擎。
 
 引擎专属字段仍写在 `engine` 下，例如缩进、扩展名或转场默认值。切换引擎时，GUI 会重建该段，避免旧引擎字段残留。
+
+LetsGal 默认生成 JSON，`resources.project_root` 应指向含 `project.json` 的 Studio 工程，输出目录须位于工程外。仅生成代码视图时设置 `engine.output_format: text`。详见 [LetsGal 使用说明](../letsgal-code-engine.md)。
 
 ## 路径配置
 

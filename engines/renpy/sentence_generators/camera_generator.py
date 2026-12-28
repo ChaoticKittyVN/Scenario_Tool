@@ -16,6 +16,10 @@ class CameraGenerator(BaseSentenceGenerator):
             "translate_type": "Layer",
             "format": " {value}"
         },
+        "CameraOnlayer": {
+            "translate_type": "Layer",
+            "format": " {value}"
+        },
         "CameraAt": {
             "translate_type": "CameraTransform",
             "format": " at {value}"
@@ -54,12 +58,22 @@ class CameraGenerator(BaseSentenceGenerator):
         if not self.can_process(data):
             return None
 
-        data = self.do_translate(data)
+        # Older projects can supply camera-specific aliases. The public
+        # workbook shares the ordinary Transform list with sprite placement.
+        at_value = self.get_value("CameraAt", data)
+        if (at_value and not self.translator.has_mapping("CameraTransform", at_value)
+                and self.translator.has_mapping("Transform", at_value)):
+            data = data.copy()
+            data.pop("CameraAt")
+            data = self.do_translate(data)
+            data["CameraAt"] = self.translator.translate("Transform", at_value)
+        else:
+            data = self.do_translate(data)
 
         camera = self.get_value("Camera", data)
 
         command = "camera"
-        layer = self.get_sentence("CameraOnlayer", data)
+        layer = self.get_sentence("CameraOnlayer", data) or self.get_sentence("CameraLayer", data)
 
         if camera == "transform":
             at = self.get_sentence("CameraAt", data)
@@ -82,4 +96,4 @@ class CameraGenerator(BaseSentenceGenerator):
             lines.append(f"    {custom}")
             return lines
 
-        return ["camera"]
+        return [f"{command}{layer}"]

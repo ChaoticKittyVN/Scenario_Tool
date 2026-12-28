@@ -17,7 +17,8 @@ Excel 中文参数 → 参数映射文件 → 引擎脚本参数
 
 - **Ren'Py**: `param_config/param_data_renpy.xlsx`
 - **Naninovel**: `param_config/param_data_naninovel.xlsx`
-- **Utage**: `param_config/param_data_utage.xlsx`
+- **LetsGal**: `param_config/param_data_letsgal.xlsx`，示例值用于演示，实际制作请按[工程资源](../letsgal-code-engine.md#参数与素材)替换。
+- **Utage**: 随仓提供 `param_config/macro_data_utage.xlsx`，用 `python update_macro.py` 生成宏映射。若项目另有普通参数源表，才用 `update_param.py` 更新普通映射。
 - **差分参数**: `param_config/variant_data.xlsx`（可选）
 - **独立音频资料**: 通用 `param_config/audio_data.xlsx` 和项目专用 `param_config/audio_data_<项目键>.xlsx`（显式启用，不含引擎命名层）
 
@@ -324,7 +325,8 @@ ScenarioParam: "m1"
 
 - `param_config/param_data_renpy.xlsx` - Ren'Py 参数文件
 - `param_config/param_data_naninovel.xlsx` - Naninovel 参数文件
-- `param_config/param_data_utage.xlsx` - Utage 参数文件
+- `param_config/param_data_letsgal.xlsx` - LetsGal 参数文件
+- `param_config/macro_data_utage.xlsx` - Utage 宏定义
 - `param_config/variant_data.xlsx` - 差分参数文件
 - `param_config/audio_data.xlsx` - 音频资料源（两列映射、六个中文维度，未自动启用）
 - `param_config/param_mappings.py` - 生成的参数映射（自动生成）

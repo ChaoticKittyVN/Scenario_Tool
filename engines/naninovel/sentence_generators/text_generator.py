@@ -24,7 +24,7 @@ class TextGenerator(BaseSentenceGenerator):
         "PrinterState": {
             "validate_type": "PrinterState"
         },
-        "PrinterPos": {},
+        "PrinterPos": {"format": " pos:{value}"},
         "Transition": {},
         "TransitionSub": {}
     }
@@ -67,8 +67,8 @@ class TextGenerator(BaseSentenceGenerator):
 
         if printer_state != WindowMode.HIDE.value:
             if printer_state in [WindowMode.SHOW.value, WindowMode.SHOW_AND_HIDE.value] or printer or (transition in ["局部转场", "新场景", "立绘转场"] and transition_sub not in ["过渡", "开始"]):
-                printer = self.translator.translate('Printer', printer)
-                if self.exists_param("Printer", data):
+                if printer:
+                    printer = self.translator.translate('Printer', printer)
                     printer_show += f" {printer}"
 
                 printer_pos = self.get_sentence("PrinterPos", data)

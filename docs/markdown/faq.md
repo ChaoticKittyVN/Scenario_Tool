@@ -22,7 +22,7 @@ pip install -r requirements-dev.txt
 
 ```yaml
 engine:
-  engine_type: "renpy"  # 或 "naninovel"
+  engine_type: "renpy"  # 或 "naninovel"、"letsgal"、"utage"
 ```
 
 ### Q: 配置文件在哪里？
@@ -38,6 +38,10 @@ engine:
 **A**: 在 `output/` 目录中，文件扩展名根据引擎自动确定：
 - Ren'Py: `.rpy`
 - Naninovel: `.nani`
+- LetsGal: 默认 `.json`，代码视图为 `.txt`
+- Utage: `_输出脚本.xlsx`
+
+指定工作簿导出时，结果放在 `output/指定导出/<工作簿名>/`。
 
 ### Q: 为什么生成的脚本为空？
 
@@ -69,7 +73,7 @@ engine:
 ### Q: 如何添加新的参数映射？
 
 **A**:
-1. 编辑对应引擎的参数文件（`param_config/param_data_renpy.xlsx` 或 `param_config/param_data_naninovel.xlsx`）
+1. 编辑对应引擎的[参数源表](param-mapping.md#参数文件位置)。Utage 的宏单独用 `python update_macro.py` 更新。
 2. 运行 `py update_param.py` 自动生成参数映射
 3. 重新运行 `py generate_scenario.py` 生成脚本
 
