@@ -1,5 +1,7 @@
 # Agent 工具箱
 
+第一次使用请按[首次试用指南](testing.md)检查环境、试读样表、生成审阅页并核验修改副本。示例可在项目仓库内直接创建。
+
 从仓库根目录运行，Python 3.10+，无需个人 Skill。用 `python -m pip install -r agent_tools/requirements.txt` 安装表格依赖。只有 `apply` 需要 Windows、桌面 Excel 和 pywin32。`delta` 需要 Git；`contract` 使用主仓库引擎及其依赖。命令中的 `python` 可替换为实际解释器。
 
 ```powershell

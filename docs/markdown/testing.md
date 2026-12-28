@@ -4,7 +4,7 @@
 
 ## 测试概述
 
-Scenario Tool 使用 pytest 作为测试框架。0.10.0 发布前在 Python 3.10.2 上执行完整测试，结果为 **392 passed**。
+Scenario Tool 使用 pytest 作为测试框架。本机回归和协作者首次使用验收分开记录；本机通过不代表独立环境已验收。
 
 测试数量会随功能变化；覆盖率必须通过当前代码重新生成，不在文档中保留容易过期的固定百分比。
 
@@ -13,7 +13,7 @@ Scenario Tool 使用 pytest 作为测试框架。0.10.0 发布前在 Python 3.10
 ## 安装测试依赖
 
 ```bash
-pip install -r requirements-dev.txt
+python -m pip install -r requirements.txt -r requirements-dev.txt
 ```
 
 这将安装：
@@ -35,6 +35,12 @@ pip install -r requirements-dev.txt
 ```bash
 pytest tests/ -v
 ```
+
+Windows 上设置 `CKS_TEST_EXCEL=1` 后运行测试可额外启用真实 Excel 集成用例。测试仅操作临时工作簿。
+
+### 协作者首次试用
+
+见随工具包分发的[首次试用指南](../../agent_tools/testing.md)。协作者使用示例数据核对安装和实际操作，无需安装开发测试依赖。
 
 ### 运行特定模块的测试
 

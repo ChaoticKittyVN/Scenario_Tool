@@ -266,11 +266,11 @@ pytest --cov=. --cov-report=html
 
 ### Q: 支持哪些 Python 版本？
 
-**A**: 支持 Python 3.10.2 或更高版本。0.10.0 的完整测试已在 Python 3.10.2 上通过。
+**A**: 建议 Python 3.10.2 或更高版本。运行 `python -m agent_tools doctor` 查看当前解释器和依赖状态。
 
 ### Q: 支持哪些操作系统？
 
-**A**: 支持 Windows、Linux 和 macOS。
+**A**: 基础读表和审阅不依赖桌面 Excel。Agent 的 `apply` 写入和 Windows 启动器仅用于 Windows；写入还需桌面 Excel 与 pywin32。
 
 ### Q: 支持哪些 Excel 版本？
 

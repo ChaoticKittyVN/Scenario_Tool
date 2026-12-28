@@ -9,21 +9,24 @@
 ### 生产环境
 
 ```bash
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
+python -m agent_tools doctor --require gui
 ```
 
-这将安装以下依赖：
+完整安装包含以下主要依赖：
 - `pandas` - 数据处理
 - `openpyxl` - Excel 文件读写
 - `pyyaml` - 配置文件解析
-- `PySide6` - GUI 界面（可选）
+- `PySide6` - GUI 界面
+
+不需要 GUI 时改用 `python -m pip install -r agent_tools/requirements.txt`。安装前也能运行 `python -m agent_tools doctor` 检查环境。只有 `apply` 写表依赖 Windows 桌面 Excel。参见 [Agent 工具箱](../../agent_tools/README.md)。
 
 ### 开发环境
 
 如果你需要开发或运行测试：
 
 ```bash
-pip install -r requirements-dev.txt
+python -m pip install -r requirements.txt -r requirements-dev.txt
 ```
 
 ---

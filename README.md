@@ -1,64 +1,49 @@
-# Scenario Tool 0.10.1
+# ChaoticKitty Scenario Tool
 
-视觉小说脚本生成工具，支持从 Excel 表格生成 Ren'Py、Naninovel 和 Utage 引擎脚本。
+用 Excel 编排视觉小说演出，生成 Ren'Py、Naninovel 或 Utage 脚本。演出人员可以从图形界面选择工作簿和章节，团队的 Agent 也可以用仓库自带的命令查表、核对资源、生成审阅页和执行明确的修改。
 
-Agent 可从仓库根目录运行 `python -m agent_tools --help` 读取演出表、盘点资源、生成离线审阅页、规划及核验 Excel 修改。详见 [Agent 工具箱](agent_tools/README.md)。
+[当前代码版本](VERSION) · [更新日志](CHANGELOG.md) · [Agent 工具箱](agent_tools/README.md) · [项目同步与初始化](docs/sync-agent-tools.md)
 
-维护已有项目时，可用 `python tools/sync_agent_tools.py --target "<项目仓库>"` 预览工具包升级。详见[跨项目同步](docs/sync-agent-tools.md)。
+## 第一次使用
 
----
+在仓库根目录执行下列命令。推荐 Python 3.10.2 或更高版本。各步骤使用同一个 Python 解释器；Windows 上也可以将命令中的 `python` 统一换成 `py`。
 
-## ✨ 核心特性
-
-- 🎮 **多引擎支持** - 支持 Ren'Py、Naninovel 和 Utage 引擎
-- 📊 **Excel 驱动** - 使用熟悉的 Excel 编写脚本
-- 🎨 **GUI 界面** - 提供友好的图形界面
-- 🔧 **参数映射** - 灵活的参数翻译系统
-- 🧩 **差分文档** - 从动态差分列导出供 Agent 使用的结构化 JSON
-- 🧰 **动态工具箱** - GUI 自动读取 `tools/` 脚本及其命令行参数
-- 📈 **字数统计** - 按文件、工作表和角色统计演出文本
-- 📦 **资源管理** - 自动验证和同步资源文件
-- ⚠️ **类型安全** - 避免类型错误
-- 🔨 **模块化架构** - 按核心处理、引擎实现和辅助工具拆分，便于扩展与维护
-
----
-
-## 🚀 快速开始
-
-### 安装python
-
-推荐使用 [Python 3.10.2](https://www.python.org/downloads/) 或更高版本。
-
-### 安装依赖
-
-```bash
-pip install -r requirements.txt
+```powershell
+python -m agent_tools --version
+python -m agent_tools doctor
 ```
 
-### 安装依赖（使用清华源）
+自检可在安装依赖前运行。输出会列出当前解释器、依赖版本、项目引擎、缺少的能力和安装建议。按用途选择一种安装方式：
 
-```bash
-pip install -r requirements.txt -i https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple
+| 用途 | 安装命令 | 安装后检查 |
+| --- | --- | --- |
+| 完整桌面版，含 GUI 和全部命令 | `python -m pip install -r requirements.txt` | `python -m agent_tools doctor --require gui` |
+| 命令行生成、查表和审阅 | `python -m pip install -r agent_tools/requirements.txt` | `python -m agent_tools doctor` |
+| 还需要写入工作簿 | 在 Windows 安装上述任一套依赖并准备桌面 Excel | `python -m agent_tools doctor --require apply` |
+
+不需要安装私人 Skill。自检报告中的 `ready` 表示具备检查到的前提条件，不能代替实际工作簿或游戏验收。
+
+## 从一件小事开始
+
+**演出人员**：运行 `python run_gui.py`。在脚本生成页核对引擎和输入、输出目录，可指定一本工作簿，或进一步指定其中一张表。批量生成前先检查 `config.yaml`，把待生成的表格放在配置的输入目录。命令行等价入口是 `python generate_scenario.py`，使用 `--workbook` 时可附带 `--sheet`，结果位于配置输出目录下的 `指定导出/`。
+
+**使用 Agent 的成员**：先读 [AGENTS.md](AGENTS.md)。下面两条命令分别读取样表和生成一个可离线打开的审阅页，不修改 Excel：
+
+```powershell
+python -m agent_tools read --workbook "sample_excel/Naninovel版演出表格.xlsx" --sheet sample_sheet --row-range 2-6 --columns Index,Name,Text
+python -m agent_tools review agent_tools/example-review.json
 ```
 
-### GUI 模式
+打开第二条命令返回的 `output` 路径。计划、审阅材料、备份与验证报告保存在 `.agents/work/`。修改工作簿时按 `plan → apply → verify` 核对结果；默认生成副本，只有显式指定 `--in-place` 才会在验收通过后替换原表。详见[修改工作簿](agent_tools/README.md#修改工作簿)。
 
-```bash
-py run_gui.py
-```
+**项目负责人**：用上游的 `python tools/sync_agent_tools.py --target "项目仓库路径"` 查看要更新的通用文件、冲突与 Git 忽略项。新项目附加 `--init-project ferry-team --project-name "项目名称"` 可预览缺少的团队入口。先看[同步和回退说明](docs/sync-agent-tools.md)，再决定是否应用。
 
-### 命令行模式
+## 日常制作
 
-```bash
-# 1. 配置引擎（编辑 config.yaml）
-# 2. 将 Excel 文件放入 input/ 目录
-# 3. 生成脚本
-py generate_scenario.py
-```
+- 维护参数和差分：用 `update_param.py` 管理源表、映射和下拉列表。可按项目启用独立音频资料、导出差分文档。
+- 处理台本：使用 `tools/` 完成 Index、智能填表、配音与翻译导出、字数统计和语音同步。
+- 核对资源：用 `agent_tools columns` 定位表内映射问题；引擎实际资源验证和同步仍使用 `tools/validate_resources.py` 与 `tools/sync_resources.py`。
 
-生成的脚本保存在 `output/` 目录。
-
----
 
 ## 📚 文档
 
@@ -84,6 +69,9 @@ py generate_scenario.py
 
 ```
 scenario_tool/
+├── agent_tools/    # Agent CLI
+├── .agents/skills/ # Team skills
+├── templates/team/ # Project templates
 ├── core/           # 核心框架
 │   └── excel_management       # Excel表格操作类
 ├── engines/        # 引擎实现（Ren'Py、Naninovel、Utage）
@@ -252,7 +240,7 @@ python tools/run_workflow.py --workflow config/workflows/prepare_and_generate.ya
 
 ```bash
 # 安装开发依赖
-pip install -r requirements-dev.txt
+python -m pip install -r requirements.txt -r requirements-dev.txt
 
 # 运行测试
 pytest tests/ -v

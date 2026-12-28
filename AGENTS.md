@@ -1,6 +1,7 @@
 # Scenario Tool
 
 在仓库根目录运行 `python -m agent_tools --help` 即可发现 Agent 工具，不需要安装个人 Skill。
+首次使用先执行 `python -m agent_tools doctor`；只检查指定能力可加 `--require read` 或 `--require apply`。环境自检不等于工作簿验收。
 选命令见[仓库内的简明指南](.agents/skills/chaotic-vn-cks-tools/SKILL.md)，示例、输入格式和退出码见 [agent_tools/README.md](agent_tools/README.md)。
 
 - 工作表查询用 `read`，检查样式与数据验证用 `inspect`，提取对照文本用 `snapshot`。区分 Excel 物理行和 `Index`，引用结果时保留工作簿、工作表和行号。

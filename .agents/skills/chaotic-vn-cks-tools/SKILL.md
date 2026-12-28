@@ -5,6 +5,8 @@ description: 用 ChaoticKitty Scenario Tool 仓库的 agent_tools 读演出表�
 
 在含 `agent_tools/__main__.py` 的工具仓库根目录执行 `python -m agent_tools <命令> --help`。首次使用或环境变动时，先用 `python -m agent_tools doctor --require <命令>` 检查所需能力。先确认目标工作簿和资源根目录；跨仓库传绝对路径。输入格式、示例及环境要求见[工具箱说明](../../../agent_tools/README.md)。脚本由仓库提供，不依赖本机其他 Skill。
 
+用户要求首次试用、验收安装或测试整套工具时，按[首次试用指南](../../../agent_tools/testing.md)使用临时样表，逐项报告通过、失败或未测。日常命令无需跑整套试用。
+
 | 目标 | 选择 |
 |---|---|
 | 读对白或技术行 | `read --workbook … --sheet … --row-range 2-8`。物理行不同于 Index；按 Index 筛选时加 `--include-source-rows`。样式和公式用 `inspect`，列映射快照用 `snapshot`。 |
