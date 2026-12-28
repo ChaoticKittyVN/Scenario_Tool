@@ -1,13 +1,21 @@
 # LetsGal Studio 4：表格生成原生章节
 
+## 演出模板与样例脚本
+
+复制 [LetsGal 版演出表格](../sample_excel/LetsGal版演出表格.xlsx) 到输入目录。`sample_letsgal` 第 2 至 27 行逐项演示对白、音频、场景、镜头、立绘、配音、停顿、演出段和菜单。对照 `Note` 查看各行参数的用法。
+
+只看样例脚本可按下方 **TXT 代码视图** 原样导出，无需 Studio 工程。生成原生 JSON 时，先把「说话人」「立绘」「差分」「背景」「CG」及音频路径替换成工程内的实际资源，或按「参数与素材」配置别名。
+
+从空表制作时，清除 `A2:AL27` 的内容，保留格式、下拉、`参数表` 和 `Note=END`。需要更多行时在 `END` 上方插入。对白、旁白和选项填写 `Index`，纯指令行留空。
+
 ## 第一次生成
 
-1. 在 Studio 建一个空章节 `第1章`，保留 `main` 片段，保存工程。已有工程请先在副本上试用。
-2. 把 [原生章节样表](../sample_excel/LetsGal4-原生章节.xlsx) 复制到空的输入目录。工作表名对应 Studio 章节名，最后一行 `Note=END`。`参数表` 不参与生成。
+1. 在 Studio 建一个空章节 `sample_letsgal`，保留 `main` 片段，保存工程。已有工程请先在副本上试用。
+2. 只将已匹配工程资源的模板副本放入输入目录。工作表名对应 Studio 章节名，最后一行 `Note=END`。`参数表` 不参与生成。
 3. 运行 `python run_gui.py`，在配置页把「项目库目录」设为含 `project.json` 的工程根目录并保存。脚本生成页选 **LetsGal Studio**，指定输入目录及工程外的输出目录，点击生成。
-4. 检查 `output/第1章.json`。输出沿用工程内实际的章节文件名、章节 ID、片段 ID 和其他片段，只替换副本里的 `main.blocks`。生成不需要启动 Studio 或 MCP。
+4. 检查 `output/sample_letsgal.json`。输出沿用工程内实际的章节文件名、章节 ID、片段 ID 和其他片段，只替换副本里的 `main.blocks`。生成不需要启动 Studio 或 MCP。
 
-命令行使用 `python generate_scenario.py`。只生成一章可用 `python generate_scenario.py --workbook "input/剧本.xlsx" --sheet "CH01"`，结果在 `output/指定导出/剧本/`。在 `config.yaml` 对应段设置以下字段；如配置了 `engines.enabled`，需允许 `letsgal`。
+命令行使用 `python generate_scenario.py`。只生成一章可用 `python generate_scenario.py --workbook "input/剧本.xlsx" --sheet "sample_letsgal"`，结果在 `output/指定导出/剧本/`。在 `config.yaml` 对应段设置以下字段；如配置了 `engines.enabled`，需允许 `letsgal`。
 
 ```yaml
 engine:
@@ -45,11 +53,11 @@ JSON 是当前工程已有章节的替换文件，不能当作新章节跨工程
 
 将 `engine.output_format` 设为 `text`。以下说明仅适用于 TXT。
 
-1. 打开 [标准生成样表](../sample_excel/LetsGal4-标准生成.xlsx)，保留第一行表头和末行 `Note=END`，在两者之间填演出。建议先原样试生成一次。
+1. 使用上面的 [LetsGal 版演出表格](../sample_excel/LetsGal版演出表格.xlsx)，保留示例行即可。
 2. 在 `config.yaml` 将 `engine.engine_type` 设为 `letsgal`、`engine.output_format` 设为 `text`，把工作簿放入 `input/` 后运行 `python generate_scenario.py`。
-3. 每张有效工作表输出同名 UTF-8 `.txt`，例如 `output/main.txt`。把正文粘贴到对应空片段的代码视图。该文件不是可由游戏运行目录直接加载的脚本。已有配音或译文的片段不要整段覆盖。
+3. 每张有效工作表输出同名 UTF-8 `.txt`，例如 `output/sample_letsgal.txt`。把正文粘贴到对应空片段的代码视图。该文件不是可由游戏运行目录直接加载的脚本。已有配音或译文的片段不要整段覆盖。
 
-基础生成不需要启动 Studio、安装 MCP 或维护 Block ID。示例不引用素材。角色、表情、场景、音频使用工程中真实存在的名称、别名或路径。若启用忽略模式，确保普通行的 `Ignore` 不在忽略词中。缺少 END 会跳过整张表；检查日志及实际输出文件。
+导出 TXT 不需要启动 Studio、安装 MCP 或维护 Block ID。实际播放前须替换示例资源。若启用忽略模式，确保普通行的 `Ignore` 不在忽略词中。缺少 END 会跳过整张表；检查日志及实际输出文件。
 
 ### TXT 表格列约定
 

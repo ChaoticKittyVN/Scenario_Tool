@@ -176,7 +176,7 @@ def test_standard_generation_matches_studio_4_sample(tmp_path, monkeypatch):
     import shutil
     from generate_scenario import main
 
-    sample = Path(__file__).resolve().parents[2] / "sample_excel/LetsGal4-标准生成.xlsx"
+    sample = Path(__file__).resolve().parents[1] / "fixtures/letsgal/LetsGal4-标准生成.xlsx"
     monkeypatch.chdir(tmp_path)
     Path("input").mkdir()
     shutil.copyfile(sample, "input/story.xlsx")

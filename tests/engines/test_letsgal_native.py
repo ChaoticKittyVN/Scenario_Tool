@@ -157,10 +157,41 @@ def test_selected_chapter_uses_designated_output(project):
 
 
 def test_native_sample(project):
-    sample = Path(__file__).resolve().parents[2] / "sample_excel/LetsGal4-原生章节.xlsx"
+    sample = Path(__file__).resolve().parents[1] / "fixtures/letsgal/LetsGal4-原生章节.xlsx"
     shutil.copyfile(sample, "input/story.xlsx")
     assert not generate()
     blocks = json.loads(read(result))["fragments"][0]["blocks"]
     assert len(blocks) == 12
     assert blocks[3]["props"]["segmentStart"] == 400
     assert [b["id"] for b in blocks if b["type"] == "choiceOption"] == ["第1章_opt01", "第1章_opt02"]
+
+
+def test_public_template_with_example_resources(project):
+    template = json.loads(read(project))
+    template["name"] = "sample_letsgal"
+    save(project, template)
+    save(Path("studio/project.json"), {"id": "project", "chapterOrder": ["sample_letsgal"]})
+    save(Path("studio/characters.json"), {"characters": [
+        {"id": "speaker", "name": "说话人"},
+        {"id": "actor", "name": "立绘", "expressions": [{"name": "差分"}, {"name": "差分2"}]},
+    ]})
+    save(Path("studio/scenes.json"), {"scenes": [
+        {"id": "bg", "name": "背景"}, {"id": "cg", "name": "CG"},
+    ]})
+    entries = {}
+    for path in ("bgm/音乐.ogg", "se/氛围.ogg", "se/音效.ogg", "voice/语音.ogg"):
+        asset = Path("studio/assets") / path
+        asset.parent.mkdir(exist_ok=True)
+        asset.touch()
+        entries[asset.stem] = {"path": path}
+    save(Path("studio/assets/.manifest.json"), {"entries": entries})
+    sample = Path(__file__).resolve().parents[2] / "sample_excel/LetsGal版演出表格.xlsx"
+    shutil.copyfile(sample, "input/story.xlsx")
+    assert not generate()
+    blocks = json.loads(read(result))["fragments"][0]["blocks"]
+    assert blocks[0]["id"] == "sample_letsgal_0001"
+    assert blocks[0]["props"]["characterId"] == "speaker"
+    assert next(b for b in blocks if b["id"] == "sample_letsgal_0003")["props"]["voiceHash"] == "语音"
+    assert any(b["type"] == "updateCharacter" and b["props"]["expression"] == "差分2" for b in blocks)
+    assert sum(b["type"] == "choiceOption" for b in blocks) == 2
+    assert blocks[-1]["type"] == "narration"
