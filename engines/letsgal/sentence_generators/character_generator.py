@@ -1,6 +1,7 @@
 """Generate LetsGal ``show`` and ``hide`` character code."""
 
 from typing import Any, Dict, Optional
+import logging
 
 from engines.letsgal.generator_base import LetsGalGeneratorBase
 
@@ -72,26 +73,6 @@ class CharacterGenerator(LetsGalGeneratorBase):
             return "hide"
         raise ValueError("SpriteCommand 只能是 show/显示 或 hide/隐藏")
 
-    def _transition(self, data: Dict[str, Any]) -> str:
-        transition = self.normalize_transition(self.first_value(data, ("SpriteWith",)))
-        if not transition:
-            return ""
-        parts = ["with", transition]
-        duration = self.first_value(data, ("SpriteWithAtr",))
-        if not self.is_empty(duration):
-            duration_text = str(duration).strip()
-            if duration_text.startswith("(") and duration_text.endswith(")"):
-                duration_text = duration_text[1:-1].strip()
-            parts.extend(
-                [
-                    "duration",
-                    self.normalize_number(duration_text, field="SpriteWithAtr"),
-                ]
-            )
-        if self.normalize_bool(self.first_value(data, ("SpriteWithWait",)), default=False):
-            parts.append("wait")
-        return " ".join(parts)
-
     def process(self, data: Dict[str, Any]) -> Optional[list[str]]:
         if not self.can_process(data):
             return None
@@ -100,24 +81,20 @@ class CharacterGenerator(LetsGalGeneratorBase):
         command = self._command(
             self.first_value(data, ("SpriteCommand", "CharacterCommand"))
         )
+        unsupported = ("SpriteWith", "SpriteWithWait", "SpriteWithAtr", "SpriteOnlayer", "Atr1", "Atr2", "Atr3")
+        ignored = [key for key in unsupported if not self.is_empty(data.get(key))]
+        if ignored:
+            logging.getLogger("scenario_tool").warning("Studio 4 立绘简写不支持以下列，未输出：%s", ignored)
         if command == "hide":
-            return [f"hide {character}"]
+            return [f"hide {self.token(character)}"]
 
-        tokens = ["show", str(character)]
+        tokens = ["show", self.token(character)]
         variant = self.first_value(data, ("Variant",))
         if not self.is_empty(variant):
-            tokens.append(str(variant))
-
-        for name in ("Atr1", "Atr2", "Atr3"):
-            value = self.first_value(data, (name,))
-            if not self.is_empty(value):
-                tokens.append(str(value))
+            tokens.append(self.token(variant))
 
         position = self.first_value(data, ("Position", "SpriteAt"))
         if not self.is_empty(position):
             tokens.extend(["at", self.normalize_position(position)])
 
-        transition = self._transition(data)
-        if transition:
-            tokens.extend(transition.split())
         return [" ".join(tokens)]

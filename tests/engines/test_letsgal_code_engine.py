@@ -65,7 +65,7 @@ def test_scene_generator_shares_background_and_event_code_shape():
         {"Background": "教室", "With": "渐变", "WithAtr": "0.6", "WithWait": "是"}
     ) == ["scene 教室 with fade duration 0.6 wait"]
     assert generator.process({"Event": "日出CG", "EventVariant": "白天"}) == [
-        "scene 日出CG 白天"
+        'scene "日出CG 白天"'
     ]
 
     with pytest.raises(ValueError, match="不能在同一行"):
@@ -170,3 +170,25 @@ def test_text_output_is_plain_code(tmp_path: Path):
 
     assert success
     assert output.read_text(encoding="utf-8") == 'scene 教室\n铃铃 "你好"'
+
+
+def test_standard_generation_matches_studio_4_sample(tmp_path, monkeypatch):
+    import shutil
+    from generate_scenario import main
+
+    sample = Path(__file__).resolve().parents[2] / "sample_excel/LetsGal4-标准生成.xlsx"
+    monkeypatch.chdir(tmp_path)
+    Path("input").mkdir()
+    shutil.copyfile(sample, "input/story.xlsx")
+    Path("config.yaml").write_text(
+        "engine:\n  engine_type: letsgal\nprocessing:\n  ignore_mode: false\n",
+        encoding="utf-8",
+    )
+    assert main() == 0
+    assert Path("output/main.txt").read_text(encoding="utf-8").splitlines() == [
+        "# 旁白", '"候船厅的灯熄了。"', 'performance begin "离港"',
+        "camera x 120 y -20 zoom 1.15 duration 0.8 easing easeInOut wait",
+        '"远处传来一声汽笛。" (at=0.4, hold=1.2)', "performance end",
+        "studio wait:", "    waitForInput = true", 'menu "下一步":',
+        '    "去码头":', '        "我推开门。"', '    "留下":', '        "我坐回长椅。"',
+    ]

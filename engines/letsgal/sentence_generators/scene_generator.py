@@ -1,6 +1,7 @@
 """Generate scene code for backgrounds and event CGs."""
 
 from typing import Any, Dict, Optional
+import logging
 
 from engines.letsgal.generator_base import LetsGalGeneratorBase
 
@@ -101,10 +102,9 @@ class SceneGenerator(LetsGalGeneratorBase):
             if not self.is_empty(variant):
                 resource = f"{resource} {variant}"
 
-        line = f"scene {resource}"
-        position = self.first_value(data, ("At",))
-        if not self.is_empty(position):
-            line += f" at {self.normalize_position(position)}"
+        line = f"scene {self.token(resource)}"
+        if self.first_value(data, ("At", "Onlayer")) is not None:
+            logging.getLogger("scenario_tool").warning("Studio 4 的 scene 简写不支持 At/Onlayer，未输出这些属性")
         transition = self._transition(data)
         if transition:
             line += f" {transition}"

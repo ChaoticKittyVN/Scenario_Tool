@@ -56,6 +56,13 @@ class LetsGalGeneratorBase(BaseSentenceGenerator):
         return json.dumps(str(value), ensure_ascii=False)
 
     @classmethod
+    def token(cls, value: Any) -> str:
+        text = str(value).strip()
+        if any(c.isspace() or c in '"\\:' for c in text):
+            return cls.quote_text(text)
+        return text
+
+    @classmethod
     def normalize_position(cls, value: Any) -> str:
         if cls.is_empty(value):
             return ""

@@ -25,7 +25,7 @@ class PauseGenerator(LetsGalGeneratorBase):
         if not value:
             return []
         if value.lower() in {"hard", "input", "click", "点击", "等待点击"}:
-            return ["pause"]
+            return ["studio wait:\n    waitForInput = true"]
         if value.endswith("ms"):
             self.normalize_number(value[:-2], field="Pause")
             return [f"pause {value}"]
