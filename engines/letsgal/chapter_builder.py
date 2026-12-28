@@ -1,0 +1,158 @@
+"""Replace only main.blocks in saved chapter templates, never in the live project."""
+from copy import deepcopy
+import logging
+from pathlib import Path
+import re
+
+from .block_factory import BlockFactory
+from .resources import Resources, load
+
+logger = logging.getLogger("scenario_tool")
+TEXT_TYPES = {"dialogue", "narration", "choiceOption"}
+COMMAND_TYPES = set("""
+    scene sound stopSound showCharacter updateCharacter removeCharacter camera resetCamera
+    wait performanceStart performanceEnd choiceStart choiceEnd
+""".split())
+SUPPORTED = set("""
+    Index Ignore Note Done Name Text Action Code Background Event EventVariant With WithAtr WithWait
+    Character Sprite CharacterCommand SpriteCommand Variant Position SpriteAt SpriteWithAtr SpriteWithWait
+    Pause Camera OffsetX OffsetY Zoom CameraTime CameraDuration CameraEasing CameraWait StartTime HoldTime
+    Music Sound Ambience Voice Volume AudioFade AudioLoop MusicLoop SoundLoop AmbienceLoop VoiceLoop
+""".split())
+
+
+def register(ids, key, where):
+    if not isinstance(key, str) or not key.strip() or len(key) > 200:
+        raise ValueError(f"{where}：Block ID 为空或超过 200 字符")
+    if key in ids:
+        raise ValueError(f"Block ID 重复：{key}（{ids[key]}；{where}）")
+    ids[key] = where
+
+
+def merge_text(old, new, where):
+    """Keep Studio-owned settings for stable text identities only."""
+    if old["type"] != new["type"]:
+        raise ValueError(f"{where}：旧文本类型变化，请先核对 Index")
+    old_props = old.get("props", {})
+    props = new["props"]
+    if new["type"] == "dialogue" and old_props.get("characterId") != props["characterId"]:
+        raise ValueError(f"{where}：原说话人变化，请先核对 Index 和配音")
+    if "content" in new:
+        content = old.get("content", [])
+        if len(content) != 1 or not isinstance(content[0], dict) or content[0].get("type") != "text":
+            raise ValueError(f"{where}：原块含复杂行内格式，不能自动覆盖")
+        text = new["content"][0]["text"]
+        if text != content[0].get("text"):
+            logger.warning("%s 正文已变化，需复核翻译与配音", where)
+        new["content"] = [{**content[0], "text": text}]
+    elif old_props.get("text") != props.get("text"):
+        logger.warning("%s 选项已变化，需复核翻译", where)
+    # Omitted timing belongs to the sheet; voice, expression, and manual
+    # presentation belong to Studio unless explicitly supplied by the sheet.
+    combined = dict(old_props)
+    for key in ("segmentStart", "segmentHold", "segmentHoldAuto"):
+        combined.pop(key, None)
+    for key in ("isFirst", "isLast", "keepCharacter", "showCharacter"):
+        if key in combined:
+            props.pop(key, None)
+    return {**old, **new, "props": {**combined, **props}}
+
+
+def build_main(factory, sheet, rows, old_blocks, ids):
+    prefix = sheet + "_"
+    cmd = prefix + "cmd_"
+    previous = {}
+    for b in old_blocks:
+        uid = b.get("id", "")
+        if b["type"] in TEXT_TYPES and uid.startswith(prefix) and not uid.startswith(cmd):
+            previous[uid] = b
+        elif not re.fullmatch(re.escape(cmd) + r"[0-9]{4,}", uid) or b["type"] not in COMMAND_TYPES:
+            raise ValueError(f"{sheet}/main 含非表格管理的旧块 {uid}，请先使用空章节或人工迁移")
+    output = []
+    counter = 0
+    for position, (_, values) in enumerate(rows.iterrows(), 2):
+        row = {key: str(value) for key, value in values.items() if value is not None and str(value) != ""}
+        index = row.get("Index", "").strip()
+        where = f"{sheet} 第 {row.get('_excel_row', position)} 行 Index={index or '空'}"
+        row.pop("_excel_row", None)
+        try:
+            extra = row.keys() - SUPPORTED
+            if extra:
+                raise ValueError(f"暂不支持非空列 {sorted(extra)}")
+            for b in factory.generate(row):
+                if b["type"] in TEXT_TYPES:
+                    if not index or index.lower().startswith("cmd_") or re.search(r"[\s/\\:]", index):
+                        raise ValueError("文本/选项需要稳定 Index，不能以 cmd_ 开头或含空白、斜杠、冒号")
+                    uid = prefix + index
+                    if uid in previous:
+                        b = merge_text(previous.pop(uid), b, where)
+                else:
+                    counter += 1
+                    uid = f"{cmd}{counter:04d}"
+                register(ids, uid, where)
+                output.append({"id": uid, **b})
+        except (ValueError, KeyError) as exc:
+            raise ValueError(f"{where}：{exc}") from exc
+    if factory.segment or factory.options is not None:
+        raise ValueError(f"{sheet} 缺少演出结束或菜单结束")
+    if not output:
+        raise ValueError(f"{sheet} 没有有效 Block，不能清空章节")
+    if previous:
+        raise ValueError(f"{sheet} 原文本 ID 消失，请检查删除或重编号：{list(previous)[:5]}")
+    return output
+
+
+def build_documents(config, translator, sheets):
+    resources = Resources(config.resources.project_root, translator)
+    root = resources.root
+    output = Path(config.paths.output_dir).resolve()
+    if output.is_relative_to(root):
+        raise ValueError("生成目录不能位于 Studio 工程内，请先输出到独立 output 目录")
+    templates, ids, chapter_ids, fragment_ids = {}, {}, set(), set()
+    for file in sorted((root / "chapters").glob("*.json")):
+        chapter = load(file)
+        name = chapter["name"]
+        if name in templates or not chapter["id"] or chapter["id"] in chapter_ids:
+            raise ValueError(f"章节名或 ID 无效或重复：{file}")
+        chapter_ids.add(chapter["id"])
+        for fragment in chapter["fragments"]:
+            if not fragment["id"] or fragment["id"] in fragment_ids:
+                raise ValueError(f"片段 ID 无效或重复：{file}")
+            fragment_ids.add(fragment["id"])
+            for b in fragment["blocks"]:
+                register(ids, b.get("id"), f"{name}/{fragment['name']}")
+        templates[name] = (file.name, chapter)
+
+    sources = {}
+    for book, name, _ in sheets:
+        if name.casefold() in sources:
+            raise ValueError(f"重复生成章节 {name}：{sources[name.casefold()]}、{book}")
+        sources[name.casefold()] = book
+        if name not in templates:
+            raise ValueError(f"{book}/{name}：请先在 Studio 创建同名章节并保存")
+        _, chapter = templates[name]
+        tree = resources.project.get("chapterTreeOrder")
+        if tree is not None and all(item["type"] == "chapter" for item in tree):
+            registered = chapter["id"] in {item["id"] for item in tree}
+        else:
+            registered = name in resources.project.get("chapterOrder", [name])
+        if not registered:
+            raise ValueError(f"{name} 未在 Studio 工程登记，请先在 Studio 保存章节")
+        main = [f for f in chapter["fragments"] if f["name"] == "main"]
+        if len(main) != 1:
+            raise ValueError(f"{name} 需要唯一 main 片段")
+        for block in main[0]["blocks"]:
+            del ids[block["id"]]
+
+    documents = {}
+    for book, name, rows in sheets:
+        filename, template = templates[name]
+        chapter = deepcopy(template)
+        main = next(f for f in chapter["fragments"] if f["name"] == "main")
+        factory = BlockFactory(config.engine, resources)
+        try:
+            main["blocks"] = build_main(factory, name, rows, main["blocks"], ids)
+        except ValueError as exc:
+            raise ValueError(f"{book} / {exc}") from exc
+        documents[filename] = chapter
+    return documents

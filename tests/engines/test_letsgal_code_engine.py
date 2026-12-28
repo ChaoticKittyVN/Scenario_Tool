@@ -28,11 +28,11 @@ def make_processor(config=None):
     return create_letsgal_processor(config or LetsGalConfig(), IdentityTranslator())
 
 
-def test_letsgal_registers_text_code_engine():
+def test_letsgal_registers_native_engine():
     metadata = load_engine("letsgal")
 
     assert metadata.name == "letsgal"
-    assert metadata.file_extension == ".txt"
+    assert metadata.file_extension == ".json"
     assert metadata.config_class is LetsGalConfig
 
 
@@ -181,7 +181,7 @@ def test_standard_generation_matches_studio_4_sample(tmp_path, monkeypatch):
     Path("input").mkdir()
     shutil.copyfile(sample, "input/story.xlsx")
     Path("config.yaml").write_text(
-        "engine:\n  engine_type: letsgal\nprocessing:\n  ignore_mode: false\n",
+        "engine:\n  engine_type: letsgal\n  output_format: text\nprocessing:\n  ignore_mode: false\n",
         encoding="utf-8",
     )
     assert main() == 0

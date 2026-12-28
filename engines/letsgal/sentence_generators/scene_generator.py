@@ -28,12 +28,12 @@ class SceneGenerator(LetsGalGeneratorBase):
 
     param_config = {
         "Command": {},
-        "Background": {},
-        "Event": {},
+        "Background": {"validate_type": "Background"},
+        "Event": {"validate_type": "Event"},
         "EventVariant": {},
         "At": {},
         "Onlayer": {},
-        "With": {},
+        "With": {"validate_type": "With"},
         "WithAtr": {},
         "WithWait": {},
     }

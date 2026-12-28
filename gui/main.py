@@ -317,7 +317,8 @@ class MainWindow(QMainWindow):
         engines = self._available_engines()
         for name, meta in engines.items():
             if meta.display_name == engine_display_name:
-                temp_config.engine = meta.config_class(engine_type=name)
+                if temp_config.engine.engine_type != name:
+                    temp_config.engine = meta.config_class(engine_type=name)
                 break
 
         temp_config.paths.input_dir = Path(self.ui.scenario_input_edit.text())

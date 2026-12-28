@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
+from tempfile import TemporaryDirectory
 from typing import Any, Callable, Optional
 
 import pandas as pd
@@ -53,7 +55,9 @@ class ScenarioGenerationService:
         processor_factory: Optional[Callable[[], Any]] = None,
     ) -> None:
         self.config = config
-        self.excel_manager = excel_manager or ExcelFileManager(cache_enabled=True)
+        self.excel_manager = excel_manager or ExcelFileManager(
+            cache_enabled=True, keep_default_na=getattr(config.engine, "output_format", None) != "json"
+        )
         self.output_manager = output_manager or OutputManager.create_default()
         self.translator = translator or ParamTranslator(
             module_file=str(config.paths.param_config_dir / "param_mappings.py"),
@@ -253,6 +257,48 @@ class ScenarioGenerationService:
         output_path = self.config.paths.output_dir / self.config.engine.get_output_filename(sheet)
         return self.write_output(commands, output_path, OutputFormat.TEXT)
 
+    def _generate_documents(self, files, runtime):
+        """Validate an entire JSON batch before publishing any chapter."""
+        sheets = []
+        for path in files:
+            for name, frame in self.load_workbook(path).items():
+                if name == SheetName.PARAM_SHEET.value:
+                    continue
+                if "_excel_row" in frame.columns:
+                    raise ValueError(f"{path.name}/{name} 含保留列 _excel_row")
+                for column in frame.columns:
+                    base = re.sub(r"\.\d+$", "", str(column))
+                    if base != str(column) and base in frame.columns:
+                        raise ValueError(f"{path.name}/{name} 表头重复：{base}")
+                frame = frame.assign(_excel_row=range(2, len(frame) + 2))
+                rows = self.prepare_sheet_rows(frame, name, runtime)
+                if rows.empty:
+                    raise ValueError(f"{path.name}/{name} 没有有效行，请检查 Note=END 和忽略模式")
+                sheets.append((path.name, name, rows))
+        if not sheets:
+            raise ValueError("没有可生成的工作表")
+        documents = runtime.processor.build_documents(self.config, sheets)
+        output = Path(self.config.paths.output_dir)
+        output.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(dir=output) as staging:
+            staged = []
+            for filename, document in documents.items():
+                if Path(filename).name != filename or not filename.endswith(".json"):
+                    raise ValueError(f"无效输出文件名：{filename}")
+                target = output / filename
+                if target.is_symlink() or (target.exists() and not target.is_file()):
+                    raise ValueError(f"不安全的输出路径：{target}")
+                temp = Path(staging) / filename
+                if not self.output_manager.output(data=document, output_path=temp,
+                                                  format=OutputFormat.JSON, engine_config=self.config.engine,
+                                                  apply_formatting=False):
+                    raise OSError(f"生成失败：{filename}")
+                staged.append((temp, target))
+            for temp, target in staged:
+                temp.replace(target)
+                logger.info(f"已生成: {target}")
+        return True
+
     def generate_workbook(
         self,
         file_path: Path,
@@ -260,6 +306,8 @@ class ScenarioGenerationService:
     ) -> bool:
         try:
             logger.info(f"开始处理文件: {file_path.name}")
+            if getattr(self.config.engine, "output_format", None) == "json":
+                return self._generate_documents([file_path], runtime)
             excel_data = self.load_workbook(file_path)
             excel_outputs: Optional[dict[str, list[Any]]] = (
                 {} if is_excel_output(self.config.engine) else None
@@ -306,7 +354,8 @@ class ScenarioGenerationService:
             logger.error(message)
             return GenerationSummary(error=message)
 
-        self.config.paths.ensure_dirs_exist()
+        if getattr(self.config.engine, "output_format", None) != "json":
+            self.config.paths.ensure_dirs_exist()
         excel_files = self.discover_workbooks()
         if not excel_files:
             message = f"在 {input_dir} 中没有找到Excel文件"
@@ -320,6 +369,17 @@ class ScenarioGenerationService:
 
         # Preserve the existing production behavior: one processor per batch.
         runtime = self.create_runtime()
+        if getattr(self.config.engine, "output_format", None) == "json":
+            try:
+                self._generate_documents(excel_files, runtime)
+                summary.succeeded_files = len(excel_files)
+            except Exception as exc:
+                summary.error = str(exc)
+                summary.failed_files = len(excel_files)
+                logger.error(f"JSON 批次生成失败：{exc}")
+            self._finalize_translation_report(summary)
+            progress(summary.error or f"完成 {len(excel_files)} 个工作簿的 JSON 生成")
+            return summary
         for index, excel_file in enumerate(excel_files, 1):
             progress(f"[{index}/{len(excel_files)}] 处理 {excel_file.name}")
             try:

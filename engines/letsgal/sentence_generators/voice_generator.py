@@ -17,7 +17,7 @@ class VoiceGenerator(LetsGalGeneratorBase):
         "folder": "Audio/Voice/",
     }
 
-    param_config = {"Voice": {}}
+    param_config = {"Voice": {"validate_type": "Voice"}}
 
     @property
     def category(self) -> str:

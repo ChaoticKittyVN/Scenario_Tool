@@ -1,12 +1,12 @@
 # Scenario Tool 0.10.1
 
-视觉小说脚本生成工具，支持从 Excel 表格生成 Ren'Py、Naninovel 和 Utage 引擎脚本。
+视觉小说脚本生成工具，支持从 Excel 表格生成 Ren'Py、Naninovel 和 Utage 引擎脚本，以及 [LetsGal Studio 4 原生章节](docs/letsgal-code-engine.md)。
 
 ---
 
 ## ✨ 核心特性
 
-- 🎮 **多引擎支持** - 支持 Ren'Py、Naninovel 和 Utage 引擎
+- 🎮 **多引擎支持** - 支持 Ren'Py、Naninovel、Utage 和 LetsGal Studio 4
 - 📊 **Excel 驱动** - 使用熟悉的 Excel 编写脚本
 - 🎨 **GUI 界面** - 提供友好的图形界面
 - 🔧 **参数映射** - 灵活的参数翻译系统

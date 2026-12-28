@@ -10,10 +10,10 @@ class TextGenerator(LetsGalGeneratorBase):
     """Emit the code-layer dialogue form ``Name \"Text\"``."""
 
     param_config = {
-        "Name": {},
+        "Name": {"validate_type": "Name"},
         "Text": {},
         "Window": {},
-        "Action": {},
+        "Action": {"validate_type": "Action"},
         "Code": {},
         "StartTime": {},
         "HoldTime": {},

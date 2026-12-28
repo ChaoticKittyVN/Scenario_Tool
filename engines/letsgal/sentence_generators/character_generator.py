@@ -20,10 +20,10 @@ class CharacterGenerator(LetsGalGeneratorBase):
 
     param_config = {
         "SpriteCommand": {},
-        "CharacterCommand": {},
-        "Character": {},
+        "CharacterCommand": {"validate_type": "CharacterCommand"},
+        "Character": {"validate_type": "Character"},
         "Sprite": {},
-        "Variant": {},
+        "Variant": {"validate_type": "Variant"},
         "Atr1": {},
         "Atr2": {},
         "Atr3": {},
@@ -32,7 +32,7 @@ class CharacterGenerator(LetsGalGeneratorBase):
         "SpriteWith": {},
         "SpriteWithAtr": {},
         "SpriteWithWait": {},
-        "Position": {},
+        "Position": {"validate_type": "Position"},
     }
 
     _SHOW_ALIASES = {

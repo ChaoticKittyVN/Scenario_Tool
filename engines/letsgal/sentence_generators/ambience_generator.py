@@ -24,7 +24,7 @@ class AmbienceGenerator(LetsGalGeneratorBase):
     }
 
     param_config = {
-        "Ambience": {},
+        "Ambience": {"validate_type": "Ambience"},
         "Volume": {},
         "AudioFade": {},
         "AudioLoop": {},

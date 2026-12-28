@@ -34,8 +34,8 @@ class AudioGenerator(LetsGalGeneratorBase):
     }
 
     param_config = {
-        "Music": {},
-        "Sound": {},
+        "Music": {"validate_type": "Music"},
+        "Sound": {"validate_type": "Sound"},
         "Volume": {},
         "AudioFade": {},
         "AudioLoop": {},

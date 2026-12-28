@@ -1,17 +1,57 @@
-# LetsGal 代码层适配
+# LetsGal Studio 4：表格生成原生章节
 
-`letsgal` 输出的是可粘贴到 LetsGal Studio Ren'Py 风格代码视图的纯文本，
-不是剧本 JSON，也不维护 LetsGal 内部 UUID。
+## 第一次生成
 
-## 和其他引擎一样生成
+1. 在 Studio 建一个空章节 `第1章`，保留 `main` 片段，保存工程。已有工程请先在副本上试用。
+2. 把 [原生章节样表](../sample_excel/LetsGal4-原生章节.xlsx) 复制到空的输入目录。工作表名对应 Studio 章节名，最后一行 `Note=END`。`参数表` 不参与生成。
+3. 运行 `python run_gui.py`，在配置页把「项目库目录」设为含 `project.json` 的工程根目录并保存。脚本生成页选 **LetsGal Studio**，指定输入目录及工程外的输出目录，点击生成。
+4. 检查 `output/第1章.json`。输出沿用工程内实际的章节文件名、章节 ID、片段 ID 和其他片段，只替换副本里的 `main.blocks`。生成不需要启动 Studio 或 MCP。
+
+命令行同样使用 `python generate_scenario.py`。在 `config.yaml` 对应段设置以下字段；如配置了 `engines.enabled`，需允许 `letsgal`。
+
+```yaml
+engine:
+  engine_type: letsgal
+  output_format: json
+resources:
+  project_root: D:/LetsgalProjects/测试工程
+processing:
+  ignore_mode: false
+```
+
+## 让 Studio 读取
+
+JSON 是当前工程已有章节的替换文件，不能当作新章节跨工程导入。生成后若有人在 Studio 修改了章节，先保存并重新生成。
+
+- 离线试用：关闭 Studio，备份工程，在工程副本的 `chapters/` 中替换对应同名文件，再打开副本检查章节、预览、配音与翻译。此路径需自行验证；不要在 Studio 打开时直接覆盖磁盘文件。
+- 已开启 Studio MCP 时，Agent 可按 Studio 的 `studio_file_edit_begin` / `studio_file_edit_end` 外部编辑流程申请目标章节、核对文件和 ID、提交并检查重新加载结果。工具本身只负责生成，未自动执行交接。
+
+## 编号与迭代
+
+- 旁白、对白和 `Action=选项` 填章内唯一的 `Index`，如 `0001`、`opt01`。用文本格式保存前导零。生成的 ID 如 `第1章_0001`。不同章节可复用同一 Index。禁止 `cmd_` 前缀、空格、斜杠、反斜杠或冒号。
+- 插句用新编号，移动时连同 Index 一起移动；不要全表重排编号或互换两句的编号。相同说话人的两句互换编号，工具无法识别。纯指令留空，按顺序生成 `第1章_cmd_0001` 等。菜单标题、演出段名属于指令。
+- 每次读取已保存的 Studio 章节，不读取上次的 output。相同文本 ID 会保留原有配音等属性；正文变化需复核配音和翻译。时序以表格为准，普通指令重新生成，Studio 中手改的指令属性不会继承。
+- 遇到不受表格管理的旧块、复杂行内内容、删掉旧文本 ID、换说话人或文本类型、ID 冲突会停止生成。先在副本中确认旧配音和翻译去向，再人工迁移。整批工作簿校验通过后才开始输出，失败时注意区分上次留下的文件。
+
+## 参数与素材
+
+`Name` 是说话人，`Character` 是立绘，`Variant` 为对应表情。`Background`、`Event` 使用场景。可直接写工程内唯一的名称或 ID。`Music` 用 `bgm/`，`Sound` 和 `Ambience` 用 `se/`，`Voice` 用 `voice/` 下已登记的相对路径或哈希。与正文同一行的 Voice 绑定配音；单独一行则播放。`停止` 用于独立音频指令。
+
+要用简称，在工具箱选择 **LetsGal 参数候选表** 或运行 `python tools/export_letsgal_params.py`。默认写入 `output/param_data_letsgal.xlsx`；已存在时用 `--output` 另选文件。核对 `ScenarioParam`，在 `ExcelParam` 填简称，将需要的映射合入 `param_config/param_data_letsgal.xlsx` 或项目专用表，再运行 `python update_param.py --engine letsgal` 同步映射和工作簿参数表。只更新映射可加 `--mappings-only`。切换引擎或项目后要重新生成映射。
+
+`Pause`、`CameraTime`、`WithAtr`、`AudioFade` 默认秒，也接受 `500ms`。演出段内可填 `StartTime`、`HoldTime`；菜单只支持一层。`Note` 是制作备注。原生模式不接受任意 `Code`。
+
+## 可选：TXT 代码视图
+
+将 `engine.output_format` 设为 `text`。以下说明仅适用于 TXT。
 
 1. 打开 [标准生成样表](../sample_excel/LetsGal4-标准生成.xlsx)，保留第一行表头和末行 `Note=END`，在两者之间填演出。建议先原样试生成一次。
-2. 从原来的 `run_gui.py` 打开脚本生成页，选择 **LetsGal Studio (Code)**、输入目录和输出目录，点击生成。也可以在 `config.yaml` 将 `engine.engine_type` 设为 `letsgal`，把工作簿放入 `input/` 后运行 `python generate_scenario.py`。若设置了 `engines.enabled`，需允许 `letsgal`。
+2. 在 `config.yaml` 将 `engine.engine_type` 设为 `letsgal`、`engine.output_format` 设为 `text`，把工作簿放入 `input/` 后运行 `python generate_scenario.py`。
 3. 每张有效工作表输出同名 UTF-8 `.txt`，例如 `output/main.txt`。把正文粘贴到对应空片段的代码视图。该文件不是可由游戏运行目录直接加载的脚本。已有配音或译文的片段不要整段覆盖。
 
 基础生成不需要启动 Studio、安装 MCP 或维护 Block ID。示例不引用素材。角色、表情、场景、音频使用工程中真实存在的名称、别名或路径。若启用忽略模式，确保普通行的 `Ignore` 不在忽略词中。缺少 END 会跳过整张表；检查日志及实际输出文件。
 
-## 表格列约定
+### TXT 表格列约定
 
 - `Background` 和 `Event` 共用 `SceneGenerator`，输出 `scene`；同一行不能同时填写。
 - `Character`/`Sprite` 输出 `show`，`SpriteCommand` 或 `CharacterCommand` 只接受显示/隐藏。
