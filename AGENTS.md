@@ -10,3 +10,4 @@
 - 遇到带反馈审批元数据的任务交给团队流程，不要删掉审批字段再按普通改单执行。
 - 本地计划、报告、备份和中间文件统一放在 `.agents/work/`，不要写进 `input/`、`param_config/`、`sample_excel/` 或通用 `logs/`。
 - 原有生成、同步及参数更新沿用仓库现有入口，见 [README.md](README.md)。不要将客户表格、审阅结果或个人规则作为工具示例提交。
+- 从上游为项目升级通用工具包，先按[跨项目同步](docs/sync-agent-tools.md)预览 `tools/sync_agent_tools.py`，核对 `conflicts` 和 `ignored`。不要用目录覆盖代替冲突处理。

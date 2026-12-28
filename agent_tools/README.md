@@ -3,6 +3,9 @@
 从仓库根目录运行，Python 3.10+，无需个人 Skill。用 `python -m pip install -r agent_tools/requirements.txt` 安装表格依赖。只有 `apply` 需要 Windows、桌面 Excel 和 pywin32。`delta` 需要 Git；`contract` 使用主仓库引擎及其依赖。命令中的 `python` 可替换为实际解释器。
 
 ```powershell
+python -m agent_tools --version
+python -m agent_tools doctor
+python -m agent_tools doctor --require read --require review
 python -m agent_tools --help
 python -m agent_tools read --help
 python -m agent_tools inspect --workbook "sample_excel/Naninovel版演出表格.xlsx" --sheet sample_sheet --max-styled 2
@@ -13,6 +16,12 @@ python -m agent_tools snapshot --workbook "sample_excel/Naninovel版演出表格
 命令结果为 UTF-8 JSON。`read`、`inspect`、`verify` 直接输出结果；其余命令返回摘要与 `output` 路径，默认在 `.agents/work/<命令名>/` 新建文件。支持 `--output` 的命令可指定 `.agents/work/任务名/文件名.扩展名`，不能覆盖已有文件。`read`、`inspect`、`plan` 仍兼容 `--path`，`columns` 仍兼容位置参数。
 
 退出码 0 表示已执行，报告仍可能含警告。输入或参数解析错误通常返回 2；执行失败、写入或回读未通过、审计发现阻断项返回 1。异常时从标准错误读取 `status`、`exit_code`、`error`，例如 `{"status":"failed","exit_code":2,"error":"缺少表头"}`。已完成但发现问题的审计或验证会把结果写到标准输出，请同时核对退出码。
+
+## 环境自检
+
+`doctor` 可以在安装依赖前运行。默认检查 `read`、`inspect`、`plan`、`verify`、`generate`。重复传 `--require` 可以改为只要求指定能力，例如写表前用 `--require apply`，桌面版用 `--require gui`。退出码 0 表示指定能力的前提齐全，1 表示有缺项，2 表示参数错误。按 `failed` 和 `capabilities` 查原因，`suggestions` 也可能列出可选的安装项。
+
+此命令检查依赖版本和导入、Git 路径、Windows Excel 注册、引擎选择及生成器接口。它不启动 Excel、不执行项目生成器、不安装依赖，也不验证实际素材或游戏运行。`--version` 在上游读取 `VERSION`，同步到其他仓库后读取 `cks-sync.json` 中的工具组件版本；这不代表项目引擎版本。
 
 ## 修改工作簿
 

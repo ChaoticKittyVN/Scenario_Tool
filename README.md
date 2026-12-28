@@ -4,6 +4,8 @@
 
 Agent 可从仓库根目录运行 `python -m agent_tools --help` 读取演出表、盘点资源、生成离线审阅页、规划及核验 Excel 修改。详见 [Agent 工具箱](agent_tools/README.md)。
 
+维护已有项目时，可用 `python tools/sync_agent_tools.py --target "<项目仓库>"` 预览工具包升级。详见[跨项目同步](docs/sync-agent-tools.md)。
+
 ---
 
 ## ✨ 核心特性

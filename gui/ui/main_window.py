@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt
 from gui.utils.drag_drop_widgets import DragDropLineEdit
+from scenario_version import __version__
 
 
 class MainWindowUI:
@@ -17,7 +18,7 @@ class MainWindowUI:
 
     def setup_ui(self, main_window: QMainWindow):
         """设置 UI"""
-        main_window.setWindowTitle("Scenario Tool - 视觉小说脚本工具")
+        main_window.setWindowTitle(f"Scenario Tool {__version__} - 视觉小说脚本工具")
         main_window.resize(1120, 780)
 
         # 中央部件

@@ -164,7 +164,7 @@ class ToolDescriptor:
 @dataclass
 class ToolCatalog:
     tools_dir: Path
-    ignored_names: set[str] = field(default_factory=lambda: {"__init__"})
+    ignored_names: set[str] = field(default_factory=lambda: {"__init__", "sync_agent_tools"})
 
     def discover(self) -> list[ToolDescriptor]:
         if not self.tools_dir.exists():

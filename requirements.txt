@@ -1,17 +1,4 @@
-# 生产环境依赖
+# Complete installation: shared CLI dependencies plus desktop GUI.
+-r agent_tools/requirements.txt
 
-# 数据处理
-pandas>=2.0.0
-openpyxl>=3.0.0
-
-# 配置文件
-pyyaml>=6.0.0
-
-# GUI（可选）
 PySide6>=6.0.0
-
-# 命令行进度条
-tqdm>=4.67.1
-
-# 多进程安全日志轮转
-concurrent-log-handler>=0.9.29

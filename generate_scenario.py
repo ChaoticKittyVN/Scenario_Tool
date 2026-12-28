@@ -3,6 +3,7 @@
 import argparse
 from pathlib import Path
 from typing import Callable, Optional
+from scenario_version import __version__
 
 from core.config_manager import AppConfig
 from core.logger import get_logger
@@ -153,6 +154,7 @@ def generate_scenarios(
 
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Generate scripts from scenario workbooks")
+    parser.add_argument("--version", action="version", version=f"Scenario Tool {__version__}")
     parser.add_argument("--config", type=Path, default=Path("config.yaml"))
     parser.add_argument("--workbook", type=Path, help="只导出指定工作簿")
     parser.add_argument("--sheet", help="只导出指定工作表（需同时指定 --workbook）")

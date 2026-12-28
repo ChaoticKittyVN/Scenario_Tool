@@ -81,6 +81,7 @@ def test_real_tool_catalog_discovers_current_tools():
 
     assert "smart_fill" in tools
     assert "run_workflow" in tools
+    assert "sync_agent_tools" not in tools
     assert "fill_scenario_index" in tools
     assert tools["smart_fill"].supports_dry_run
     assert any(argument.dest == "config" for argument in tools["smart_fill"].arguments)
