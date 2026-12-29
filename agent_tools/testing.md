@@ -15,10 +15,10 @@ python -m agent_tools doctor
 
 ## 2. 读表和快照
 
-下面的命令创建一份虚构样表，不要求项目有 `sample_excel/`。若 `.agents/work/first-run` 已存在，请换一个新目录并同步替换后续路径。
+复制随工具箱提供的 [Demo 工作簿](example-demo.xlsx)。它已用桌面 Excel 保存，复制和读表不需要启动 Excel。请勿直接修改随仓样表。若 `.agents/work/first-run` 已存在，请换一个新目录并同步替换后续路径。
 
 ```powershell
-python -c "from pathlib import Path; from openpyxl import Workbook; d=Path('.agents/work/first-run'); d.mkdir(parents=True); b=Workbook(); s=b.active; s.title='Demo'; s.append(['Index','Name','Text']); s.append([1,'A','Hello']); s.append([None,None,'Pause']); s.append([2,'B','Bye']); b.save(d/'demo.xlsx')"
+python -c "from pathlib import Path; from shutil import copyfile; d=Path('.agents/work/first-run'); d.mkdir(parents=True); copyfile('agent_tools/example-demo.xlsx', d/'demo.xlsx')"
 python -m agent_tools read --workbook .agents/work/first-run/demo.xlsx --sheet Demo --row-range 2-4 --columns Index,Name,Text
 python -m agent_tools snapshot --workbook .agents/work/first-run/demo.xlsx --sheet Demo
 ```
@@ -59,7 +59,7 @@ $result = python -m agent_tools apply .agents/work/first-run/plan.json | Convert
 if ($LASTEXITCODE -eq 0) { python -m agent_tools verify --report $result.report }
 ```
 
-确认副本 `C2` 为 `Welcome`、原表仍为 `Hello`，且验证为 `passed`。若出现 `review_required`，记录报告和差异，停止写入测试。Excel 首次保存可能改写字体或行高，不要绕过拦截。
+确认副本 `C2` 为 `Welcome`、原表仍为 `Hello`，且验证为 `passed`。若出现 `review_required`，记录报告和差异，停止写入测试。不同 Excel 环境仍可能改写字体或行高，不要绕过拦截。不要用 openpyxl 重新创建或另存试用样表，这会引入首次保存的格式变化。
 
 ## 5. 项目导出与反馈
 

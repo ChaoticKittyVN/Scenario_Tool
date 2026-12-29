@@ -39,6 +39,18 @@ def repos(tmp_path):
     return source, project
 
 
+def test_excel_example_keeps_binary_line_endings(repos):
+    source, project = repos
+    name = "agent_tools/example-demo.xlsx"
+    data = b"PK\x03\x04\x00\xff\r\n"
+    (source / name).write_bytes(data)
+    commit(source)
+    assert sync.sync(*repos, apply=True)["status"] == "installed"
+    assert (project / name).read_bytes() == data
+    (project / name).write_bytes(data.replace(b"\r\n", b"\n"))
+    assert sync.sync(*repos)["conflicts"] == [{"path": name, "reason": "local_change"}]
+
+
 def test_preview_install_and_selective_upgrade(repos):
     source, project = repos
     preview = sync.sync(*repos)

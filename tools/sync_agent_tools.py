@@ -27,9 +27,13 @@ def git(root, *args, data=None):
     ).stdout
 
 
-def digest(data):
-    # The package contains only text; git autocrlf can change checkout bytes.
-    return hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest()
+def package_bytes(name, data):
+    # Only text files may have their checkout line endings normalized.
+    return data if name.endswith(".xlsx") else data.replace(b"\r\n", b"\n")
+
+
+def digest(data, name=""):
+    return hashlib.sha256(package_bytes(name, data)).hexdigest()
 
 
 def safe_path(root, name):
@@ -57,12 +61,13 @@ def package(source, revision, component):
             if not entry.isfile() or not entry.name.startswith(prefix + "/") or entry.name == MANIFEST:
                 raise ValueError(f"不支持的包内容：{entry.name}")
             content = tar.extractfile(entry).read()
-            content.decode("utf-8")
-            files[entry.name] = content.replace(b"\r\n", b"\n")
+            if not entry.name.endswith(".xlsx"):
+                content.decode("utf-8")
+            files[entry.name] = package_bytes(entry.name, content)
     required = ("__main__.py", "requirements.txt") if component == "tools" else ("SKILL.md",)
     if any(f"{prefix}/{name}" not in files for name in required):
         raise ValueError(f"工具包不完整：{prefix}")
-    return files, {"tree": tree, "files": {key: digest(value) for key, value in files.items()}}
+    return files, {"tree": tree, "files": {key: digest(value, key) for key, value in files.items()}}
 
 
 def release_version(source, revision):
@@ -85,7 +90,7 @@ def can_retire(source, prior, name, before):
         original = git(source, "show", f"{tree}:{path}")
     except subprocess.CalledProcessError:
         return False
-    return digest(original) == prior["files"][name] == digest(before)
+    return digest(original, name) == prior["files"][name] == digest(before, name)
 
 
 def check_project(source, target):
@@ -225,7 +230,7 @@ def sync(source, target, *, apply=False, component="all", rollback=None, project
                 conflicts.append({"path": name, "reason": "retired_file_requires_review"})
         for name, contents in files.items():
             before = read_file(safe_path(target, name))
-            current = digest(before) if before is not None else None
+            current = digest(before, name) if before is not None else None
             if current == info["files"][name]:
                 continue
             if current != old.get(name):
