@@ -49,6 +49,21 @@ python -m agent_tools review agent_tools/example-review.json
 
 每次只使用当前引擎的样表。首次试跑见[快速开始](docs/markdown/getting-started.md#第一个示例)。LetsGal 在没有工程时可先导出 TXT 查看指令，生成 JSON 前须匹配实际章节和资源。
 
+### 新建与修改演出表
+
+在工具箱打开「新建演出工作簿」，或按需要选下面一种方式。两者都拒绝覆盖已有文件。
+
+```powershell
+# 原样复制，包括示例行、格式、下拉和参数表。复制不需要 Excel。
+python tools/create_workbook.py --template "sample_excel/Naninovel版演出表格.xlsx" --output "input/第一章.xlsx"
+# 用 Windows 桌面 Excel 新建，只写指定表头。录入时在 Note 列末尾添加 END。
+python tools/create_workbook.py --output "input/第二章.xlsx" --sheet CH02 --columns Index,Ignore,Note,Name,Text
+```
+
+Windows 下，参数表同步、Index 填充、智能填表及改动和语音同步使用独立 Excel 进程修改副本，回读通过后才替换对应原表。没有变化时无需启动 Excel。COM 失败不会自动换用其他写入器。非 Windows 环境沿用 openpyxl 写入副本，同样需要通过回读。读表、干跑、生成映射和脚本导出不依赖 Excel。
+
+出现 `review_required` 时，按报错路径查看 `.agents/work/workbook-edits/` 下的 `report.json`、`before.xlsx` 和 `result.xlsx`。先确认目标值及非目标区域变化，勿直接用未通过的副本覆盖原表。批量任务按工作簿验收，一本失败时已完成的其他文件不会回滚。
+
 ## 日常制作
 
 - 维护参数和差分：用 `update_param.py` 管理源表、映射和下拉列表。可按项目启用独立音频资料、导出差分文档。

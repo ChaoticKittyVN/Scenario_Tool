@@ -11,6 +11,12 @@ from update_param import ParamUpdater, parse_args
 from core.config_manager import AppConfig
 
 
+@pytest.fixture(autouse=True)
+def portable_workbooks(monkeypatch):
+    # Unit fixtures are authored with openpyxl; native Excel has separate integration tests.
+    monkeypatch.setattr("core.excel_management.workbook_write.USE_COM", False)
+
+
 def test_update_param_facade_reexports_core_updater():
     from core.param_update import ParamUpdater as CoreParamUpdater
 
@@ -555,7 +561,7 @@ class TestParamUpdater:
             [tmp_path / "missing.xlsx"],
         )
 
-        assert result is True
+        assert result is False
 
 
 class TestParamUpdaterIntegration:

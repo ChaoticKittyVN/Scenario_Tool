@@ -1,6 +1,7 @@
 """Audio sources must agree across mappings, workbook candidates and Agent data."""
 
 import json
+import os
 from datetime import date
 from pathlib import Path
 from xml.etree import ElementTree
@@ -18,6 +19,12 @@ from core.sentence_generator_manager import SentenceGeneratorManager
 from update_param import main, parse_args
 
 
+@pytest.fixture(autouse=True)
+def audio_workbook_backend(monkeypatch):
+    if os.environ.get("CKS_TEST_EXCEL") != "1":
+        monkeypatch.setattr("core.excel_management.workbook_write.USE_COM", False)
+
+
 def _write_workbook(path, sheets):
     workbook = Workbook()
     workbook.remove(workbook.active)
@@ -27,6 +34,10 @@ def _write_workbook(path, sheets):
             sheet.append(row)
     workbook.save(path)
     workbook.close()
+    if path.parent.name == "input" and os.environ.get("CKS_TEST_EXCEL") == "1":
+        # Establish the local Excel defaults on disposable fixtures before testing sync.
+        from agent_tools.workbook.excel import save_workbook
+        save_workbook(path, lambda book: None)
     return path
 
 
@@ -904,7 +915,7 @@ def test_cli_invalid_enabled_source_returns_failure_and_preserves_workbooks(
 
 
 @pytest.mark.parametrize("enabled", [False, True])
-def test_audio_integration_keeps_the_existing_parameter_sync_policy(
+def test_audio_integration_propagates_parameter_sync_failure(
     tmp_path, monkeypatch, enabled
 ):
     updater = _updater(tmp_path, enabled=enabled)
@@ -913,7 +924,7 @@ def test_audio_integration_keeps_the_existing_parameter_sync_policy(
         {"Music": _audio_rows()},
     )
     monkeypatch.setattr(updater, "sync_parameter_sheets", lambda **kwargs: False)
-    assert updater.update_mappings() is True
+    assert updater.update_mappings() is False
 
 
 def test_audio_document_output_cannot_overwrite_the_audio_workbook(tmp_path):

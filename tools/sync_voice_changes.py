@@ -529,7 +529,7 @@ def main():
     )
 
     # 打印预览（使用重写的方法）
-    tool.print_preview()
+    tool.print_preview(show_run_hint=dry_run)
     
     # 输出结果
     success_count = sum(1 for v in results.values() if v)

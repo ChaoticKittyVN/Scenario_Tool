@@ -88,7 +88,7 @@ class ParamUpdateWorker(QThread):
             if success:
                 self.finished.emit(True, self.success_message)
             else:
-                self.finished.emit(False, self.failure_message)
+                self.finished.emit(False, self.failure_message + "，请检查日志中的失败文件和复核目录。")
 
         except Exception as e:
             logger.error(f"参数映射更新失败: {e}", exc_info=True)

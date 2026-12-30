@@ -68,7 +68,7 @@ class ParameterSheetSyncMixin:
                 else "显式工作簿列表"
             )
             logger.warning(f"在 {location} 中没有找到 Excel 文件")
-            return True
+            return not missing_files
 
         logger.debug(f"找到 {len(excel_files)} 个演出表格文件")
         excel_writer = ExcelEditor()
@@ -127,7 +127,7 @@ class ParameterSheetSyncMixin:
             "参数表处理完成: "
             f"已更新 {updated_count}, 无变化 {unchanged_count}, 失败 {failed_count}"
         )
-        return success_count > 0
+        return failed_count == 0 and not missing_files
 
     def preview_scenario_param_sheets(
         self,
@@ -224,7 +224,7 @@ class ParameterSheetSyncMixin:
                     scenario_workbooks,
                 )
             if not success:
-                logger.warning("更新演出表格参数表时出现错误，但主流程继续")
+                logger.error("参数表同步未全部通过，请检查上方各工作簿的结果")
             return success
         except Exception as exc:
             logger.error(f"更新演出表格参数表时失败: {exc}")

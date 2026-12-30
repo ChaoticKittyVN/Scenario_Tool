@@ -173,7 +173,8 @@ def test_dry_run_plans_without_modifying_workbook(tmp_path):
     assert load_workbook(workbook)["Scenario"]["E2"].value is None
 
 
-def test_apply_executes_sequence_mapping_copy_and_clear(tmp_path):
+def test_apply_executes_sequence_mapping_copy_and_clear(tmp_path, monkeypatch):
+    monkeypatch.setattr("core.excel_management.workbook_write.USE_COM", False)
     workbook = write_workbook(tmp_path / "scenario.xlsx")
     config = write_config(
         tmp_path / "rules.yaml",

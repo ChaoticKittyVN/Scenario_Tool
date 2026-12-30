@@ -115,7 +115,7 @@ def diagnose(root):
     if not checks["PySide6"]:
         hints.append("GUI 可选：python -m pip install -r requirements.txt")
     if not checks["excel"]:
-        hints.append("仅 apply 需要已注册的 Windows 桌面 Excel。")
+        hints.append("Agent 写入、COM 新建和 Windows 演出表修改需要已注册的桌面 Excel。")
     if not checks["git"]:
         hints.append("delta 需要能在 PATH 中找到 Git。")
     return {

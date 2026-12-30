@@ -104,6 +104,27 @@ def test_preservation_checks_target_sheet_and_other_sheets(source):
     assert {d["location"] for d in result["differences"]} == {"C2:style", "sheet_format"}
 
 
+def test_default_format_diagnostics_keep_blocked_status(source, capsys):
+    from openpyxl.styles import Font
+    book = load_workbook(source)
+    sheet = book["场一"]
+    sheet.sheet_format.defaultRowHeight = 14
+    sheet["B2"].font = Font(name="宋体", size=11)
+    book.save("changed.xlsx")
+    book.close()
+    result = check_preservation(source, "changed.xlsx", [])
+    assert result["possible_excel_defaults"]
+    assert result["difference_types"] == {"sheet_format": 1, "style": 1}
+    report = {"status": "blocked", "verification": {
+        "status": "review_required", "target_check": "passed", "preservation": result,
+    }}
+    Path("report.json").write_text(json.dumps(report), encoding="utf8")
+    assert main(["verify", "--report", "report.json"]) == 1
+    message = json.loads(capsys.readouterr().err)
+    assert message["target_check"] == "passed"
+    assert "B2:style" in message["error"] and "宋体" in message["error"]
+
+
 @pytest.fixture(scope="module")
 def excel_baseline():
     return {}

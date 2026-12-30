@@ -239,7 +239,9 @@ class BaseParamTool:
             
             # 如果不是干跑模式，执行实际修改
             if not dry_run and self.reporter.has_changes():
-                self._apply_changes(file_path)
+                if not self._apply_changes(file_path):
+                    return False
+                self.filler.excel_manager.clear_cache()
             
             self.reporter.stats['files_processed'] += 1
             return True
@@ -663,6 +665,7 @@ class SmartParameterFiller:
                 sheets_to_process = list(excel_data.keys())
             
             success_count = 0
+            failed_count = 0
             for sheet_name in sheets_to_process:
                 df = excel_data[sheet_name]
                 
@@ -696,9 +699,11 @@ class SmartParameterFiller:
                     success = self.execute_filling(file_path, sheet_name, filling_plan)
                     if success:
                         success_count += 1
+                    else:
+                        failed_count += 1
             
             logger.info(f"文件 {file_path.name} 处理完成，成功 {success_count}/{len(sheets_to_process)} 个工作表")
-            return success_count > 0
+            return success_count > 0 and failed_count == 0
             
         except Exception as e:
             logger.error(f"处理文件失败：{file_path} - {e}", exc_info=True)

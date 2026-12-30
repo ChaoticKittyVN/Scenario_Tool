@@ -1,16 +1,20 @@
-import pandas as pd
-from pathlib import Path
-from typing import Dict, List, Optional, Any, Tuple
+from collections import defaultdict
+from contextlib import closing
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Dict, List, Optional, Any
 
-from core.logger import get_logger
-from core.constants import SheetName, ColumnName, Marker
 from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment
 from openpyxl.utils import get_column_letter
 
+from agent_tools.common.io import fingerprint
+from agent_tools.common.table import headers
+from agent_tools.verification import cell_values_match
+from core.logger import get_logger
 from .excel_decorators import handle_excel_operation
 from .excel_exceptions import ExcelWriteError
+from .workbook_write import create_workbook, excel_value, verified_edit
 
 logger = get_logger(__name__)
 
@@ -30,7 +34,7 @@ class ExcelEditor:
     """
     Excel写入器（高级功能）
     提供更复杂的Excel写入功能，如样式、公式、命名区域等
-    基于openpyxl实现
+    Windows 使用独立 Excel 写入副本，openpyxl 独立回读。
     """
     
     def __init__(self):
@@ -38,74 +42,11 @@ class ExcelEditor:
         self.last_update_status = "not_run"
     
     @handle_excel_operation
-    def create_validation_template(self,
-                                output_path: Path,
-                                sheet_name: str,
-                                columns: List[str]) -> bool:
-        """
-        创建数据验证模板
-        """
-        logger.info(f"创建验证模板: {output_path}")
-        
-        # 输入验证
-        if not output_path:
-            raise ExcelWriteError("输出路径不能为空")
-        
-        if not sheet_name:
-            sheet_name = "Sheet1"  # 提供默认值
-            logger.warning(f"工作表名称为空，使用默认值: {sheet_name}")
-        
-        if not columns:
-            columns = []  # 空列表，只创建空的工作表
-            logger.warning("列名列表为空，将创建空工作表")
-        
-        # 确保输出目录存在
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        
-        # 创建工作簿
-        wb = Workbook()
-        
-        # 安全地获取或创建工作表
-        try:
-            # 尝试获取活动工作表
-            ws = getattr(wb, 'active', None)
-            
-            if ws is None:
-                # 如果没有活动工作表，创建一个
-                logger.debug("工作簿没有活动工作表，创建新工作表")
-                ws = wb.create_sheet(title=sheet_name)
-            else:
-                # 设置工作表名称
-                try:
-                    ws.title = sheet_name
-                except Exception as name_error:
-                    logger.warning(f"无法设置工作表名称 '{sheet_name}': {name_error}")
-                    # 继续使用默认名称
-        except Exception as e:
-            logger.error(f"处理工作表时出错: {e}")
-            raise ExcelWriteError(f"无法处理Excel工作表: {e}")
-        
-        # 写入表头（如果提供了列名）
-        if columns:
-            try:
-                for col_idx, column_name in enumerate(columns, 1):
-                    cell = ws.cell(row=1, column=col_idx)
-                    cell.value = column_name if column_name else f"Column{col_idx}"
-                
-                logger.debug(f"成功写入 {len(columns)} 列表头")
-            except Exception as header_error:
-                logger.error(f"写入表头失败: {header_error}")
-                # 不因表头写入失败而终止整个操作
-                # 继续保存文件，只是没有表头
-        
-        # 保存文件
-        try:
-            wb.save(output_path)
-            logger.info(f"验证模板创建成功: {output_path}")
-            return True
-        except Exception as save_error:
-            logger.error(f"保存文件失败: {save_error}")
-            raise ExcelWriteError(f"保存Excel文件失败: {save_error}")
+    def create_validation_template(self, output_path: Path, sheet_name: str = "Sheet1",
+                                   columns=None, *, template=None) -> bool:
+        labels = [name or f"Column{i}" for i, name in enumerate(columns or (), 1)]
+        create_workbook(output_path, sheet_name=sheet_name or "Sheet1", columns=labels, template=template)
+        return True
 
     @handle_excel_operation
     def update_parameter_sheet(
@@ -127,63 +68,74 @@ class ExcelEditor:
         Returns:
             bool: 是否更新成功
         """
-        wb = None
         self.last_update_status = "failed"
-        try:
-            logger.debug(f"更新参数表: {file_path} -> {sheet_name}")
-            
-            # 加载工作簿
-            wb = load_workbook(file_path)
-
-            if sheet_name in wb.sheetnames and self._parameter_sheet_matches(
-                wb,
-                wb[sheet_name],
-                sheet_name,
-                parameter_data,
-                create_named_ranges,
+        digest = fingerprint(file_path)
+        with closing(load_workbook(file_path)) as source:
+            names = list(source.sheetnames)
+            if sheet_name in names and self._parameter_sheet_matches(
+                source, source[sheet_name], sheet_name, parameter_data, create_named_ranges
             ):
                 self.last_update_status = "unchanged"
-                logger.debug(f"参数表内容和命名区域无变化，跳过保存: {file_path}")
                 return True
-            
-            # 获取或创建工作表
-            if sheet_name in wb.sheetnames:
-                ws = wb[sheet_name]
-                # 清空现有数据（保留格式和命名区域）
-                ws.delete_rows(1, ws.max_row)
+        adding = sheet_name not in names
+        if adding:
+            names.append(sheet_name)
+        formulas = {
+            key + "List": self._named_range_formula(sheet_name, i)
+            for i, (key, values) in enumerate(parameter_data.items(), 1)
+            if create_named_ranges and values
+        }
+
+        def edit_excel(book):
+            import pythoncom
+            from win32com.client import VARIANT
+            from agent_tools.workbook.excel import select_single_worksheet
+            active = book.ActiveSheet
+            if adding:
+                # Late-bound Excel may execute Add as a property before it sees After.
+                sheets = book.Worksheets
+                sheets._FlagAsMethod("Add")
+                missing = VARIANT(pythoncom.VT_ERROR, -2147352572)  # DISP_E_PARAMNOTFOUND
+                sheet = sheets.Add(missing, book.Sheets.Item(book.Sheets.Count), 1, -4167)
+                sheet.Name = sheet_name
             else:
-                ws = wb.create_sheet(sheet_name)
-            
-            # 创建居中对齐样式
-            center_alignment = Alignment(horizontal='center', vertical='center')
-            
-            # 写入参数数据
-            for col_idx, (param_type, param_values) in enumerate(parameter_data.items(), 1):
-                # 写入表头
-                cell = ws.cell(row=1, column=col_idx, value=param_type)
-                cell.alignment = center_alignment
-                
-                # 写入参数值
-                for row_idx, value in enumerate(param_values, 2):
-                    cell = ws.cell(row=row_idx, column=col_idx, value=value)
-                    cell.alignment = center_alignment
-                
-                # 创建命名区域
-                if create_named_ranges and param_values:
-                    self._create_named_range(wb, sheet_name, param_type, col_idx)
-            
-            # 保存工作簿
-            wb.save(file_path)
-            self.last_update_status = "updated"
-            logger.debug(f"参数表更新成功: {file_path}")
-            return True
-            
-        except Exception as e:
-            logger.error(f"更新参数表失败: {file_path}", exc_info=True)
-            raise ExcelWriteError(f"更新参数表失败: {file_path}", e)
-        finally:
-            if wb is not None:
-                wb.close()
+                sheet = book.Worksheets.Item(sheet_name)
+                if sheet.Visible == -1:
+                    select_single_worksheet(sheet)
+                sheet.UsedRange.ClearContents()
+            for col, (key, values) in enumerate(parameter_data.items(), 1):
+                cells = sheet.Range(sheet.Cells(1, col), sheet.Cells(len(values) + 1, col))
+                cells.Value2 = tuple((excel_value(v),) for v in [key, *values])
+                cells.HorizontalAlignment = -4108
+                cells.VerticalAlignment = -4108
+            for name, formula in formulas.items():
+                book.Names.Add(Name=name, RefersTo="=" + formula)
+            active.Activate()
+
+        def edit_portable(book):
+            from openpyxl.workbook.defined_name import DefinedName
+            sheet = book.create_sheet(sheet_name) if adding else book[sheet_name]
+            for cell in sheet._cells.values():
+                cell.value = None
+            for col, (key, values) in enumerate(parameter_data.items(), 1):
+                for row, value in enumerate([key, *values], 1):
+                    cell = sheet.cell(row, col, value)
+                    if isinstance(value, str):
+                        cell.data_type = 's'
+                    cell.alignment = Alignment(horizontal='center', vertical='center')
+            for name, formula in formulas.items():
+                book.defined_names[name] = DefinedName(name=name, attr_text=formula)
+
+        def verify(book):
+            if book.sheetnames != names or not self._parameter_sheet_matches(
+                book, book[sheet_name], sheet_name, parameter_data, create_named_ranges
+            ):
+                raise ExcelWriteError("参数表、命名区域或工作表顺序回读不一致")
+
+        verified_edit(file_path, digest, [{"sheet": sheet_name, "op": "sync_parameters"}],
+                      edit_excel, edit_portable, verify)
+        self.last_update_status = "updated"
+        return True
 
     def _parameter_sheet_matches(
         self,
@@ -245,42 +197,6 @@ class ExcelEditor:
             f"OFFSET({sheet_name}!${col_letter}$2,0,0,"
             f"COUNTA({sheet_name}!${col_letter}:${col_letter})-1,1)"
         )
-
-    def _create_named_range(
-        self,
-        wb: Workbook,
-        sheet_name: str,
-        param_type: str,
-        col_idx: int
-    ):
-        """
-        创建命名区域
-        
-        Args:
-            wb: 工作簿对象
-            sheet_name: 工作表名称
-            param_type: 参数类型
-            col_idx: 列索引
-        """
-        try:
-            from openpyxl.workbook.defined_name import DefinedName
-            
-            range_name = f"{param_type}List"
-            dynamic_range = self._named_range_formula(sheet_name, col_idx)
-            
-            # 删除已存在的同名区域
-            if range_name in wb.defined_names:
-                del wb.defined_names[range_name]
-            
-            # 创建新的命名区域
-            wb.defined_names[range_name] = DefinedName(
-                name=range_name,
-                attr_text=dynamic_range
-            )
-            logger.debug(f"创建命名区域: {range_name} = {dynamic_range}")
-            
-        except Exception as e:
-            logger.warning(f"创建命名区域失败 {param_type}: {e}")
 
     def get_header_row(self, file_path: Path, sheet_name: str) -> List[str]:
         """
@@ -443,94 +359,73 @@ class ExcelEditor:
         Returns:
             bool: 是否更新成功
         """
-        try:
-            logger.debug(f"更新单元格：{file_path} -> {sheet_name} ({row}, {column}) = {value}")
-            
-            # 如果是列名，先转换为索引
-            if isinstance(column, str):
-                col_idx = self.find_column_index(file_path, sheet_name, column)
-                if col_idx is None:
-                    raise ExcelWriteError(f"列不存在：{column}")
-            else:
-                col_idx = column
-            
-            # 加载工作簿
-            wb = load_workbook(file_path)
-            
-            if sheet_name not in wb.sheetnames:
-                wb.close()
-                raise ExcelWriteError(f"工作表不存在：{sheet_name}")
-            
-            ws = wb[sheet_name]
-            
-            # 获取目标单元格
-            target_cell = ws.cell(row=row, column=col_idx)
-            
-            # 设置新值（openpyxl 中修改值不会影响样式）
-            target_cell.value = value
-            
-            # 保存
-            wb.save(file_path)
-            wb.close()
-            
-            logger.info(f"单元格更新成功：{sheet_name} ({row}, {col_idx})")
-            return True
-            
-        except Exception as e:
-            logger.error(f"更新单元格失败：{file_path} -> ({row}, {column})", exc_info=True)
-            raise ExcelWriteError(f"更新单元格失败：{file_path} -> ({row}, {column})", e)
+        return self.update_cells_batch(file_path, [CellUpdate(sheet_name, row, column, value, preserve_style)])
 
     @handle_excel_operation
     def update_cells_batch(self, file_path: Path, updates: List[CellUpdate]) -> bool:
-        from collections import defaultdict
-        from openpyxl import load_workbook
+        if not updates:
+            return True
+        digest = fingerprint(file_path)
+        targets = defaultdict(dict)
+        with closing(load_workbook(file_path)) as source:
+            names = source.sheetnames
+            columns = {}
+            for update in updates:
+                name = update.sheet_name
+                if name not in names:
+                    raise ExcelWriteError(f"工作表不存在：{name}")
+                col = update.column
+                if isinstance(col, str):
+                    if name not in columns:
+                        columns[name] = headers(source[name])
+                    if col not in columns[name]:
+                        raise ExcelWriteError(f"列不存在：{name}/{col}")
+                    col = columns[name][col]
+                if not 1 <= col <= 16384 or not 1 <= update.row <= 1048576:
+                    raise ExcelWriteError(f"超出 Excel 范围：{name} ({update.row}, {col})")
+                address = f"{get_column_letter(col)}{update.row}"
+                targets[name][address] = None if update.value == "" else update.value
+            operations = []
+            for name, cells in targets.items():
+                for address, value in list(cells.items()):
+                    if cell_values_match(source[name][address].value, value):
+                        del cells[address]
+                    else:
+                        operations.append({"sheet": name, "cell": address})
+        if not operations:
+            return True
 
-        try:
-            # 1. 按工作表分组更新
-            updates_by_sheet = defaultdict(list)
-            for u in updates:
-                updates_by_sheet[u.sheet_name].append(u)
-
-            # 2. 加载工作簿（只一次）
-            wb = load_workbook(file_path)
-
-            success = 0
-            errors = 0
-
-            for sheet_name, sheet_updates in updates_by_sheet.items():
-                if sheet_name not in wb.sheetnames:
-                    logger.error(f"工作表不存在: {sheet_name}")
-                    errors += len(sheet_updates)
+        def edit_excel(book):
+            from agent_tools.workbook.excel import select_single_worksheet
+            active = book.ActiveSheet
+            for name, cells in targets.items():
+                if not cells:
                     continue
+                sheet = book.Worksheets.Item(name)
+                select_single_worksheet(sheet)
+                for address, value in cells.items():
+                    if value is None:
+                        sheet.Range(address).ClearContents()
+                    else:
+                        sheet.Range(address).Value2 = excel_value(value)
+            active.Activate()
 
-                ws = wb[sheet_name]
+        def edit_portable(book):
+            for name, cells in targets.items():
+                for address, value in cells.items():
+                    cell = book[name][address]
+                    cell.value = value
+                    if isinstance(value, str):
+                        cell.data_type = 's'
 
-                # 3. 预先获取该工作表的列名 → 索引映射
-                headers = self.get_header_row(file_path, sheet_name)  # 这里还会 load，可改进
-                col_name_to_idx = {name: idx+1 for idx, name in enumerate(headers) if name}
+        def verify(book):
+            if book.sheetnames != names:
+                raise ExcelWriteError("工作表名称或顺序发生变化")
+            for name, cells in targets.items():
+                for address, value in cells.items():
+                    cell = book[name][address]
+                    if cell.data_type == 'f' or not cell_values_match(cell.value, value):
+                        raise ExcelWriteError(f"目标值回读不一致：{name}!{address}")
 
-                for update in sheet_updates:
-                    try:
-                        # 4. 根据列名获取索引（从预计算映射中查）
-                        if isinstance(update.column, str):
-                            if update.column not in col_name_to_idx:
-                                logger.error(f"列不存在: {update.column}")
-                                errors += 1
-                                continue
-                            col_idx = col_name_to_idx[update.column]
-                        else:
-                            col_idx = update.column
-
-                        ws.cell(row=update.row, column=col_idx, value=update.value)
-                        success += 1
-                    except Exception as e:
-                        logger.error(f"更新失败: {sheet_name}({update.row},{update.column}) - {e}")
-                        errors += 1
-
-            wb.save(file_path)
-            wb.close()
-            return errors == 0
-
-        except Exception as e:
-            logger.error(f"批量更新失败: {e}")
-            return False
+        verified_edit(file_path, digest, operations, edit_excel, edit_portable, verify)
+        return True

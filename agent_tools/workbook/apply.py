@@ -12,7 +12,7 @@ from ..common.artifacts import work_dir
 from ..common.io import fingerprint, read_json
 from ..common.table import headers
 from ..verification import capture_prewrite, verify_backup
-from ..verification.preservation import check_preservation
+from ..verification.preservation import check_preservation, review_message
 from .plan import SCHEMA, resolve
 from .workbook_sheet_operations import final_sheet_operations
 
@@ -94,6 +94,7 @@ def execute(plan, inplace, report):
         raise ValueError("写前备份与计划不符")
 
     evidence = write_copy(backup, ops, candidate)["write_self_check"]
+    evidence["target_check"] = evidence["status"]
     if evidence["status"] == "passed" and "column_structure" not in evidence:
         preserved = check_preservation(backup, candidate, ops)
         evidence["preservation"] = preserved
@@ -103,7 +104,14 @@ def execute(plan, inplace, report):
                   prewrite=prewrite, verification=evidence, operations=ops)
     report.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf8")
     if evidence["status"] != "passed":
-        raise ValueError(f"独立验证未通过：{evidence['status']}")
+        if evidence.get("preservation", {}).get("status") == "review_required":
+            raise ValueError("review_required：目标回读通过，未替换原表。"
+                             + review_message(evidence["preservation"]))
+        mismatches = [f"{item['sheet']}!{item['cell']}" for item in evidence.get("cells", [])
+                      if not item["matches"]]
+        if mismatches:
+            raise ValueError(f"目标值回读不符：{'、'.join(mismatches[:5])}，未替换原表")
+        raise ValueError(f"独立验证未通过：{evidence['status']}，请查看报告中的工作表结构及诊断")
     if any(op["op"] in {"delete_blank_rows", "upsert_mapping", "ensure_column",
                         "rename_header", "set_column_validation"} for op in ops):
         check_structure(backup, candidate, ops)
@@ -133,6 +141,7 @@ def main(argv=None):
     except Exception as exc:
         error = {"status": "failed", "error": str(exc), "workspace": str(report.parent)}
         (report.parent / "error.json").write_text(json.dumps(error, ensure_ascii=False), encoding="utf8")
-        return failure(exc, workspace=str(report.parent))
+        return failure(exc, workspace=str(report.parent),
+                       **({"report": str(report)} if report.exists() else {}))
     print(json.dumps(dict(result, report=str(report), backup=str(report.parent / "before.xlsx")), ensure_ascii=False))
     return 0

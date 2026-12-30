@@ -7,10 +7,8 @@ import time
 from pathlib import Path
 from typing import Any
 
-import pythoncom
-
-from ..verification import capture_prewrite, verify_backup, verify_postwrite, wait_for_owned_excel_exit
-from .excel import create_isolated_excel, quit_owned_excel, select_single_worksheet
+from ..verification import capture_prewrite, verify_backup, verify_postwrite
+from .excel import save_workbook, select_single_worksheet
 from .workbook_sheet_operations import expected_patch_cells, preflight_sheet_operations
 from .workbook_column_operations import STRUCTURAL_OPS, prepare_column_operations, verify_column_operations
 
@@ -385,26 +383,9 @@ def write_copy(path: Path, operations: list[dict[str, Any]], output_path: Path, 
         raise RuntimeError(f"Prewrite backup verification failed: {backup_evidence}")
 
     deadline = time.monotonic() + timeout if timeout > 0 else None
-    excel = workbook = stage = None
-    excel_pid: int | None = None
-    com_initialized = False
-    original_error: BaseException | None = None
-    cleanup_errors: list[str] = []
-    expected_sheets = None
 
-    try:
-        pythoncom.CoInitialize()
-        com_initialized = True
-        excel, excel_pid = create_isolated_excel()
-        excel.Visible = False
-        excel.DisplayAlerts = False
-        excel.EnableEvents = False
-        excel.AskToUpdateLinks = False
-        excel.AutomationSecurity = 3
-        workbook = excel.Workbooks.Open(str(target_path), 0, False)
-
-        if workbook.ReadOnly:
-            raise RuntimeError("Excel opened the working copy read-only")
+    def edit(workbook):
+        stage = None
         expected_sheets = _sheet_structure(workbook)
         preflight_sheet_operations([sheet["name"] for sheet in expected_sheets], operations)
 
@@ -439,42 +420,9 @@ def write_copy(path: Path, operations: list[dict[str, Any]], output_path: Path, 
                 stage = None
 
         _check_deadline(deadline)
-        workbook.Save()
-    except BaseException as exc:
-        original_error = exc
-        raise
-    finally:
-        stage = None
-        if workbook is not None:
-            try:
-                workbook.Close(False)
-            except Exception as exc:
-                cleanup_errors.append(f"Workbook close failed: {exc}")
-            workbook = None
-        if excel is not None:
-            try:
-                quit_owned_excel(excel, excel_pid)
-            except Exception as exc:
-                cleanup_errors.append(f"Excel Quit failed: {exc}")
-            excel = None
-        gc.collect()
-        if excel_pid is not None:
-            try:
-                wait_for_owned_excel_exit(excel_pid)
-            except Exception as exc:
-                cleanup_errors.append(f"Excel process cleanup failed: {exc}")
-        if com_initialized:
-            try:
-                pythoncom.CoUninitialize()
-            except Exception as exc:
-                cleanup_errors.append(f"COM uninitialization failed: {exc}")
-        if cleanup_errors:
-            message = "; ".join(cleanup_errors)
-            if original_error is not None and hasattr(original_error, "add_note"):
-                original_error.add_note(message)
-            else:
-                raise RuntimeError(message)
+        return expected_sheets
 
+    expected_sheets = save_workbook(target_path, edit)
     expected_cells = expected_patch_cells(operations)
     write_self_check = verify_postwrite(
         target_path,

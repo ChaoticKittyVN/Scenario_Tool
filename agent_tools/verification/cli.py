@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from ..common.artifacts import output_path
-from .preservation import check_preservation
+from .preservation import check_preservation, review_message
 from . import API_VERSION, __version__, capture_prewrite, verify_backup, verify_postwrite
 
 
@@ -42,6 +42,12 @@ def main(argv: list[str] | None = None) -> int:
             report = read_json(args.report)
             evidence = report["verification"]
             if report["status"] not in ("verified_copy", "replaced") or evidence["status"] != "passed":
+                preservation = evidence.get("preservation", {})
+                if preservation.get("status") == "review_required":
+                    preservation.setdefault("difference_count", len(preservation["differences"]))
+                    return failure("review_required：原报告未通过，未重新验收。"
+                                   + review_message(preservation),
+                                   target_check=evidence.get("target_check"), preservation=preservation)
                 raise ValueError("Report was not accepted")
             result = verify_postwrite(
                 report["output"], evidence["cells"], report["prewrite"], evidence["backup"],

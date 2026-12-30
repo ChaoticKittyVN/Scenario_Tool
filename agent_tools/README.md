@@ -52,6 +52,8 @@ if ($LASTEXITCODE -eq 0) { python -m agent_tools verify --report $result.report 
 
 `apply` 默认不改原文件。在 `.agents/work/apply/edit-*/` 保留 `before.xlsx`、`result.xlsx` 和 `report.json`。原地替换要显式传 `--in-place`，要求同盘且源工作簿已关闭。此时验收后的 `result.xlsx` 移到原路径，`output` 指向原表。任何失败均返回非零，先查错误信息和该次工作目录；不要把残留的工作副本当成交付文件。不能将承载团队反馈审批的计划转换为此格式来跳过审核。
 
+`verification.target_check` 是目标回读结果。即使目标通过，非目标区域变化仍会触发 `review_required`。`verification.preservation` 列出差异总数、分类和前 12 项位置，可能包含字体、字号、数字格式或默认行高的前后值。`possible_excel_defaults` 只提示可能原因。对这类被拦截的报告运行 `verify --report` 会显示原报告中的差异并返回非零，不会将它转为通过。
+
 `verify --report` 会重新读取输出文件和备份，核对哈希、目标单元格与工作表结构。独立核验使用存储值，不计算公式。精确改单会比较非目标格的值、类型和样式，以及行列尺寸、默认行高和合并范围。结构操作的目标表按操作核验，移列、删空列另查格式、筛选及验证范围。验收不保证所有 Excel 特性等价。若 Excel 首次保存改写字体、行高等，查看报告的 `verification.preservation.differences`。`review_required` 会阻止替换，不能将该副本当作通过验收的结果。
 
 结构修改用 `operations` 代替 `corrections`，操作按顺序执行。例如：

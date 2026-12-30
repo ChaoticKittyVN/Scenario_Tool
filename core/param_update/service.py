@@ -88,10 +88,11 @@ class ParamUpdater(
             if generate_mapping_files:
                 self._variant_file_for_parameter_sync = variant_file_path
             try:
-                self.sync_parameter_sheets(
+                if not self.sync_parameter_sheets(
                     scenario_workbooks=scenario_workbooks,
                     dry_run=dry_run,
-                )
+                ):
+                    return False
             finally:
                 if generate_mapping_files and hasattr(
                     self,
