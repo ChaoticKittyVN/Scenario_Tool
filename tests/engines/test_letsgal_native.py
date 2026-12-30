@@ -64,7 +64,7 @@ def generate(output="output"):
 result = Path("output/001.json")
 
 
-def test_reorder_and_insert_keep_voice(project):
+def test_reorder_and_insert_keep_voice(project, caplog):
     dialogue = dict(Index="001", Name="铃", Text="你好")
     narration = dict(Index="NA", Text="NULL")
     story({**dialogue, "Voice": "voice/a.wav"}, narration)
@@ -86,7 +86,25 @@ def test_reorder_and_insert_keep_voice(project):
     second["fragments"][0]["blocks"] = []
     assert second == original
     story(narration)
-    assert "消失" in generate()
+    assert not generate()
+    assert "第1章_001" in caplog.text and "不再使用" in caplog.text
+    assert [b["id"] for b in json.loads(read(result))["fragments"][0]["blocks"]] == ["第1章_NA"]
+
+
+@pytest.mark.parametrize("old_index", ["0004", "5"])
+def test_renumber_uses_sheet_voice_without_copying_it_to_inserted_line(project, caplog, old_index):
+    line = dict(Name="铃", Text="原句", Voice="voice/a.wav")
+    story(dict(Index=old_index, **line))
+    assert not generate()
+    shutil.copyfile(result, project)
+    before = read(project)
+    story(dict(Index="5", Name="铃", Text="插句"), dict(Index="6", **line))
+    assert not generate()
+    inserted, moved = json.loads(read(result))["fragments"][0]["blocks"]
+    assert inserted["id"] == "第1章_5" and "voiceHash" not in inserted["props"]
+    assert moved["id"] == "第1章_6" and moved["props"]["voiceHash"] == "hash"
+    assert "重编号" in caplog.text or "复用了旧编号" in caplog.text
+    assert read(project) == before
 
 
 @pytest.mark.parametrize("row,reason", [

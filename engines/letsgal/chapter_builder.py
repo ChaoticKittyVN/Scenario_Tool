@@ -32,6 +32,16 @@ def register(ids, key, where):
     ids[key] = where
 
 
+def text_key(block):
+    props = block.get("props", {})
+    if block["type"] == "choiceOption":
+        return block["type"], None, props.get("text")
+    content = block.get("content", [])
+    if len(content) != 1 or not isinstance(content[0], dict) or content[0].get("type") != "text":
+        raise ValueError(f"{block['id']}：原块含复杂行内格式，不能自动覆盖")
+    return block["type"], props.get("characterId"), content[0].get("text")
+
+
 def merge_text(old, new, where):
     """Keep Studio-owned settings for stable text identities only."""
     if old["type"] != new["type"]:
@@ -42,8 +52,6 @@ def merge_text(old, new, where):
         raise ValueError(f"{where}：原说话人变化，请先核对 Index 和配音")
     if "content" in new:
         content = old.get("content", [])
-        if len(content) != 1 or not isinstance(content[0], dict) or content[0].get("type") != "text":
-            raise ValueError(f"{where}：原块含复杂行内格式，不能自动覆盖")
         text = new["content"][0]["text"]
         if text != content[0].get("text"):
             logger.warning("%s 正文已变化，需复核翻译与配音", where)
@@ -87,8 +95,6 @@ def build_main(factory, sheet, rows, old_blocks, ids):
                     if not index or index.lower().startswith("cmd_") or re.search(r"[\s/\\:]", index):
                         raise ValueError("文本/选项需要稳定 Index，不能以 cmd_ 开头或含空白、斜杠、冒号")
                     uid = prefix + index
-                    if uid in previous:
-                        b = merge_text(previous.pop(uid), b, where)
                 else:
                     counter += 1
                     uid = f"{cmd}{counter:04d}"
@@ -100,8 +106,23 @@ def build_main(factory, sheet, rows, old_blocks, ids):
         raise ValueError(f"{sheet} 缺少演出结束或菜单结束")
     if not output:
         raise ValueError(f"{sheet} 没有有效 Block，不能清空章节")
-    if previous:
-        raise ValueError(f"{sheet} 原文本 ID 消失，请检查删除或重编号：{list(previous)[:5]}")
+    # Compare the whole fragment first: an inserted line may reuse an old ID
+    # before the original line appears later in the workbook.
+    old_keys = {uid: text_key(b) for uid, b in previous.items()}
+    new_keys = {b["id"]: text_key(b) for b in output if b["type"] in TEXT_TYPES}
+    removed = sorted(old_keys.keys() - new_keys.keys())
+    if removed:
+        logger.warning("%s 删除或重编号后有 %d 个旧文本 ID 不再使用：%s。按表格生成，请复核配音和翻译",
+                       sheet, len(removed), "、".join(removed[:5]))
+    moved = {key for uid, key in new_keys.items() if old_keys.get(uid) != key}
+    for i, block in enumerate(output):
+        uid = block["id"]
+        if uid not in previous:
+            continue
+        if old_keys[uid] != new_keys[uid] and (removed or old_keys[uid] in moved):
+            logger.warning("%s 可能复用了旧编号，按表格生成，不继承旧配音和属性", ids[uid])
+            continue
+        output[i] = merge_text(previous[uid], block, ids[uid])
     return output
 
 
