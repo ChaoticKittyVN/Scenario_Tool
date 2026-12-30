@@ -184,6 +184,37 @@ def test_native_sample(project):
     assert [b["id"] for b in blocks if b["type"] == "choiceOption"] == ["第1章_opt01", "第1章_opt02"]
 
 
+def test_range_exports_real_chapter_with_warmup(project):
+    from tools.generate_range_test_case import main
+    story(dict(Character="铃"), dict(Character="铃", Variant="笑"),
+          dict(Index="001", Text="NA"), dict(Index="002", Text="未选中"))
+    args = ["--input", "input/story.xlsx", "--output-dir", "out", "--range", "第1章:3-4"]
+    original = read(project)
+    assert main(args) == 0
+    case = json.loads(read(Path("out/manifest.json")))["cases"][0]
+    assert case["warmup_rows"] == 1 and case["generated_commands"] == 2
+    chapter = json.loads(read(Path(case["output_file"])))
+    assert chapter["id"] == "chapter"
+    assert chapter["fragments"][1] == json.loads(original)["fragments"][1]
+    blocks = chapter["fragments"][0]["blocks"]
+    assert [b["type"] for b in blocks] == ["updateCharacter", "narration"]
+    assert blocks[1]["content"][0]["text"] == "NA"
+    assert read(project) == original
+
+
+def test_range_rejects_incomplete_menu_or_live_project(project):
+    from tools.generate_range_test_case import main
+    story(dict(Action="菜单"), dict(Action="选项", Index="opt", Text="选项一"),
+          dict(Index="001", Text="正文"), dict(Action="菜单结束"))
+    args = ["--input", "input/story.xlsx", "--output-dir", "out"]
+    assert main([*args, "--range", "第1章:4-4"]) != 0
+    assert main([*args, "--range", "第1章:2-3"]) != 0
+    assert main([*args, "--range", "第1章:2-5", "--with-label"]) != 0
+    assert main([*args, "--range", "第1章:2-5", "--output-dir", "studio/ranges"]) != 0
+    assert not Path("studio/ranges").exists()
+    assert not Path("out/manifest.json").exists()
+
+
 def test_public_template_with_example_resources(project):
     template = json.loads(read(project))
     template["name"] = "sample_letsgal"

@@ -143,11 +143,14 @@ graph LR
 # 先预览，不修改文件
 python tools/fill_scenario_index.py --input ./input --dry-run
 
-# 确认预览结果后正式执行
+# 写到新目录，保留原表
+python tools/fill_scenario_index.py --input ./input --output ./output/index
+
+# 省略 --output 时原地修改
 python tools/fill_scenario_index.py --input ./input
 ```
 
-正式执行会原地修改 Excel 文件。当前脚本不支持 `--run` 参数。
+副本模式支持 `.xlsx`，保留原文件名，拒绝覆盖已有输出和使用相同输入输出目录。`--dry-run` 不写入副本。执行前注意重排编号会影响已分发的配音和翻译表。
 
 ### 智能参数填充
 

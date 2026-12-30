@@ -85,6 +85,8 @@ python tools/count_words.py --all-rows
 
 ## 指定范围测试片段生成
 
+LetsGal 的原生模式需要已保存的同名 Studio 章节和真实资源。范围输出是只包含所选演出行的章节副本，保留其他片段，仅用于测试，不能覆盖正式章节。选择完整的菜单或演出段，不支持 `--with-label`。需要连同前置指令一起输出时用 `--mode prefix`。未配置 Studio 工程时可将 `engine.output_format` 设为 `text`，输出 `.txt`。
+
 `tools/generate_range_test_case.py` 从演出表格中选择一个或多个 Excel 实际行号范围，并通过与正式生成共用的核心服务生成独立测试片段。默认使用 `warmup` 模式，从状态回放起点静默处理到目标范围，以保留角色姿势等生成器缓存，但只输出目标行。
 
 ```powershell

@@ -194,5 +194,43 @@ class TestFillIndexTool:
         assert len(changes) == 0
 
 
+def test_index_output_is_separate_even_for_unchanged_files(tmp_path, monkeypatch):
+    from openpyxl import Workbook, load_workbook
+    from tools.fill_scenario_index import main
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("core.excel_management.workbook_write.USE_COM", False)
+    source = tmp_path / "input"
+    source.mkdir()
+    book = Workbook()
+    book.active.append(["Index", "Name", "Text"])
+    book.active.append([None, "A", "Hello"])
+    book.save(source / "edit.xlsx")
+    book.active["A2"] = 1
+    book.save(source / "same.xlsx")
+    originals = {p.name: p.read_bytes() for p in source.iterdir()}
+    args = ["--input", "input", "--output", "copies", "--yes"]
+    assert main([*args, "--dry-run"]) == 0
+    assert not Path("copies").exists()
+    assert main(args) == 0
+    assert load_workbook("copies/edit.xlsx").active["A2"].value == 1
+    assert Path("copies/same.xlsx").read_bytes() == originals["same.xlsx"]
+    assert main(args) != 0
+    assert main(["-i", "input", "-o", "input/.", "--yes"]) != 0
+    assert {p.name: p.read_bytes() for p in source.iterdir()} == originals
+
+
+def test_index_copy_blocked_does_not_publish(tmp_path, monkeypatch):
+    from tools.fill_scenario_index import main
+
+    monkeypatch.chdir(tmp_path)
+    Path("input").mkdir()
+    Path("input/test.xlsx").write_bytes(b"unchanged")
+    monkeypatch.setattr(FillIndexTool, "process_file", lambda *args: False)
+    assert main(["-i", "input", "-o", "out", "--yes"]) == 1
+    assert not Path("out/test.xlsx").exists()
+    assert Path("input/test.xlsx").read_bytes() == b"unchanged"
+
+
 if __name__ == '__main__':
     pytest.main([__file__, '-v'])

@@ -2,7 +2,7 @@ name: Build and Deploy Sphinx Docs
 
 on:
   push:
-    branches: ["develop"]
+    branches: ["main"]
   workflow_dispatch:
 
 jobs:
@@ -37,6 +37,7 @@ jobs:
         run: |
           mkdir -p dist/docs
           cp -r build/html/* dist/docs/
+          echo '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=./docs/"><a href="./docs/">ChaoticKitty Scenario Tool 文档</a>' > dist/index.html
 
       - name: Upload artifact (for deployment)
         uses: actions/upload-pages-artifact@v3

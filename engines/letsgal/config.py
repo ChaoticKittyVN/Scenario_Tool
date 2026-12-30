@@ -38,3 +38,10 @@ class LetsGalConfig(EngineConfig):
             from .chapter_builder import export_chapters
             return export_chapters
         return None
+
+    @property
+    def range_exporter(self):
+        if self.output_format == "json":
+            from .chapter_builder import export_range
+            return export_range
+        return None

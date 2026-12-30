@@ -3,6 +3,8 @@ Index列清理填充工具
 自动清理并填充演出表格的 Index 列，按照有效的 Text 数据进行排序编号
 """
 import sys
+import shutil
+from tempfile import TemporaryDirectory
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -15,8 +17,19 @@ from core.logger import get_logger
 from core.param_filler.scenario_param_filler import BaseParamTool, ChangeRecord
 from core.constants import SpecialName
 from core.excel_management.excel_editor import ExcelEditor, CellUpdate
+from core.excel_management.workbook_write import create_workbook
+from agent_tools.common.artifacts import work_dir
 
 logger = get_logger()
+
+TOOL_UI = {
+    "title": "Index 列清理填充",
+    "description": "按文本行重排 Index。指定输出目录可保留原表，留空则原地修改。",
+    "arguments": {
+        "input": {"label": "演出表格目录", "kind": "directory", "order": 10},
+        "output": {"label": "副本目录（留空为原地修改）", "kind": "directory", "order": 20},
+    },
+}
 
 
 class FillIndexTool(BaseParamTool):
@@ -90,6 +103,35 @@ class FillIndexTool(BaseParamTool):
         
         logger.debug(f"FillIndexTool 初始化完成，excluded_names={self.excluded_names}, dry_run={dry_run}")
     
+    def process_directory(self, input_dir, dry_run=True, output_dir=None):
+        if output_dir is None:
+            return super().process_directory(input_dir, dry_run)
+        source = Path(input_dir).resolve()
+        destination = Path(output_dir).resolve()
+        if not source.is_dir() or source == destination:
+            raise ValueError("请指定有效输入目录，且输出目录必须与输入目录不同")
+        files = sorted(p for p in source.iterdir() if p.is_file()
+                       and not p.name.startswith("~") and p.suffix.lower() in (".xls", ".xlsx"))
+        for path in files:
+            target = destination / path.name
+            if path.suffix.lower() != ".xlsx":
+                raise ValueError(f"副本填充只支持 .xlsx，请先转换：{path.name}")
+            if target.exists() or target.is_symlink():
+                raise ValueError(f"输出已存在，拒绝覆盖：{target}")
+        results = {}
+        for path in files:
+            if dry_run:
+                results[path] = self.process_file(path, True)
+                continue
+            # Do not publish a stale, unedited copy if validation blocks the edit.
+            with TemporaryDirectory(dir=work_dir("index")) as temp:
+                staged = Path(temp) / path.name
+                shutil.copyfile(path, staged)
+                results[path] = self.process_file(staged, False)
+                if results[path]:
+                    create_workbook(destination / path.name, template=staged)
+        return results
+
     def is_valid_text_row(self, row_data: Dict[str, Any]) -> bool:
         """
         判断某一行是否是有效的文本行
@@ -421,7 +463,7 @@ class FillIndexTool(BaseParamTool):
         print()
 
 
-def main():
+def main(argv=None):
     """命令行入口"""
     import argparse
     
@@ -457,7 +499,7 @@ def main():
     parser.add_argument('--verbose', '-v', action='store_true',
                        help='详细输出')
     
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     
     # 配置日志级别
     if args.verbose:
@@ -471,8 +513,7 @@ def main():
         logger.info("干跑模式 - 仅预览改动，不会修改任何文件")
         print("\n🔍 干跑模式 - 仅预览改动，不会修改任何文件\n")
     else:
-        logger.warning("正式运行模式 - 将实际修改 Excel 文件")
-        print("\n⚠️  正式运行模式 - 将实际修改 Excel 文件\n")
+        logger.warning(f"仅写入副本：{args.output}" if args.output else "正式运行模式 - 将原地修改 Excel 文件")
         if not args.yes:
             confirm = input("确认要继续吗？(y/N): ")
             if confirm.lower() != 'y':
@@ -483,7 +524,11 @@ def main():
     tool = FillIndexTool(excluded_names=args.exclude, dry_run=dry_run)
     
     # 处理目录
-    results = tool.process_directory(input_dir=args.input, dry_run=dry_run)
+    try:
+        results = tool.process_directory(input_dir=args.input, dry_run=dry_run, output_dir=args.output)
+    except Exception as exc:
+        logger.error(f"填充失败：{exc}")
+        return 1
     
     # 打印预览
     tool.print_preview(show_run_hint=dry_run)
@@ -494,7 +539,7 @@ def main():
     
     print(f"\n📊 处理完成：{success_count}/{total_count} 个文件成功")
     
-    return 0 if success_count == total_count else 1
+    return 0 if total_count and success_count == total_count else 1
 
 
 if __name__ == "__main__":

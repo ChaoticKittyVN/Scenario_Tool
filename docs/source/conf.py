@@ -6,10 +6,12 @@
 # -- Project information -----------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
 
+from pathlib import Path
+
 project = 'scenario_tool'
 copyright = '2025, Kirmy'
 author = 'Kirmy'
-release = '0.0.7'
+release = (Path(__file__).resolve().parents[2] / 'VERSION').read_text(encoding='utf-8').strip()
 
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration

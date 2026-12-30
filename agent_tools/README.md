@@ -31,6 +31,7 @@ python -m agent_tools snapshot --workbook "sample_excel/Naninovel版演出表格
 
 ```powershell
 python -m agent_tools contract --engine naninovel --workbook "sample_excel/Naninovel版演出表格.xlsx" --sheet sample_sheet
+python -m agent_tools contract --engine letsgal --workbook "sample_excel/LetsGal版演出表格.xlsx" --sheet sample_letsgal
 ```
 
 将下面的示例保存为 `.agents/work/changes.json`。`row` 为从 1 开始的 Excel 物理行，第 1 行是表头；`expected` 必填，`where` 是对同一行其他列的额外检查。空单元格用 `null`，不要用空字符串。默认精确核对类型；需按数值核对时可为改单添加 `"comparison":"numeric"`。

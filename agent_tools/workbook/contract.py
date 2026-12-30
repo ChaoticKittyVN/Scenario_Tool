@@ -213,7 +213,7 @@ def audit_mapping_workbook(
 
 def main(argv=None):
     parser = Parser(description="Audit workbook headers against the engine generator definitions")
-    parser.add_argument("--engine", choices=["renpy", "naninovel", "utage"], required=True)
+    parser.add_argument("--engine", choices=["renpy", "naninovel", "utage", "letsgal"], required=True)
     parser.add_argument("--workbook", type=Path, required=True, action="append")
     parser.add_argument("--sheet")
     parser.add_argument("--param-data", type=Path)
@@ -266,7 +266,14 @@ def audit_workbook(
         )
 
     generator_params = set(configs)
-    missing_columns = sorted(generator_params - set(headers))
+    required = generator_params
+    if engine == "letsgal":
+        # Native chapters accept a sparse sheet. TXT generator declarations
+        # include legacy aliases that need not appear in the native template.
+        from engines.letsgal.chapter_builder import SUPPORTED
+        generator_params = SUPPORTED - {"Code"}
+        required = {"Note", "Index", "Text"}
+    missing_columns = sorted(required - set(headers))
     if missing_columns:
         add(
             findings,

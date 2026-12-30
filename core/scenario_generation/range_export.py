@@ -42,7 +42,9 @@ class ScenarioTestCaseGenerator:
         self.config = config
         self.service = generation_service or ScenarioGenerationService(
             config,
-            excel_manager=excel_manager or ExcelFileManager(cache_enabled=False),
+            excel_manager=excel_manager or ExcelFileManager(
+                cache_enabled=False, keep_default_na=getattr(config.engine, "keep_default_na", True)
+            ),
             output_manager=output_manager,
             translator=translator,
             processor_factory=processor_factory,
@@ -76,7 +78,12 @@ class ScenarioTestCaseGenerator:
                 raise ValueError(f"工作表不存在: {case.sheet}")
             cases_by_sheet.setdefault(case.sheet, []).append(case)
 
-        output_dir.mkdir(parents=True, exist_ok=True)
+        if (output_dir / "manifest.json").is_symlink():
+            raise ValueError("不能通过符号链接写入测试清单")
+        if any(self._output_filename(c).casefold() == "manifest.json" for c in case_list):
+            raise ValueError("测试文件名与 manifest.json 冲突")
+        if not callable(getattr(self.config.engine, "range_exporter", None)):
+            output_dir.mkdir(parents=True, exist_ok=True)
         results_by_name: dict[str, ScenarioTestCaseResult] = {}
         for sheet, sheet_cases in cases_by_sheet.items():
             sheet_results = self._generate_sheet_cases(
@@ -187,6 +194,25 @@ class ScenarioTestCaseGenerator:
             & (valid_rows[_SOURCE_ROW_COLUMN] <= max_target_row)
         ]
         runtime = self.service.create_runtime()
+        exporter = getattr(self.config.engine, "range_exporter", None)
+        if callable(exporter):
+            results = []
+            for case in cases:
+                processed = replay_rows[replay_rows[_SOURCE_ROW_COLUMN] <= case.end_row]
+                output_path = output_dir / self._output_filename(case)
+                count = exporter(self.config, runtime, input_path, case, processed,
+                                 _SOURCE_ROW_COLUMN, output_path, self.service.output_manager)
+                warmup = int((processed[_SOURCE_ROW_COLUMN] < case.output_start_row).sum())
+                results.append(ScenarioTestCaseResult(
+                    name=case.case_name, sheet=sheet, mode=case.effective_mode,
+                    target_start=case.start_row, target_end=case.end_row, replay_start=replay_start,
+                    output_start=case.output_start_row, label=case.label, output_file=str(output_path),
+                    processed_rows=len(processed), warmup_rows=warmup,
+                    output_rows=len(processed)-warmup, generated_commands=count,
+                    skipped_rows=[r for r in range(case.output_start_row, case.end_row + 1)
+                                  if r not in valid_excel_rows], row_errors={}, success=True,
+                ))
+            return results
         blocks = self.service.process_rows(
             runtime,
             replay_rows,

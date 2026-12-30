@@ -69,7 +69,7 @@ def merge_text(old, new, where):
     return {**old, **new, "props": {**combined, **props}}
 
 
-def build_main(factory, sheet, rows, old_blocks, ids):
+def build_main(factory, sheet, rows, old_blocks, ids, *, output_start=None):
     prefix = sheet + "_"
     cmd = prefix + "cmd_"
     previous = {}
@@ -84,13 +84,18 @@ def build_main(factory, sheet, rows, old_blocks, ids):
     for position, (_, values) in enumerate(rows.iterrows(), 2):
         row = {key: str(value) for key, value in values.items() if value is not None and str(value) != ""}
         index = row.get("Index", "").strip()
-        where = f"{sheet} 第 {row.get('_excel_row', position)} 行 Index={index or '空'}"
-        row.pop("_excel_row", None)
+        row_number = int(row.pop("_excel_row", position))
+        where = f"{sheet} 第 {row_number} 行 Index={index or '空'}"
         try:
             extra = row.keys() - SUPPORTED
             if extra:
                 raise ValueError(f"暂不支持非空列 {sorted(extra)}")
+            warming = output_start is not None and row_number < output_start
+            if not warming and not output and (factory.segment or factory.options is not None):
+                raise ValueError("范围不能从演出段或菜单中间开始，请包含起始行")
             for b in factory.generate(row):
+                if warming:
+                    continue
                 if b["type"] in TEXT_TYPES:
                     if not index or index.lower().startswith("cmd_") or re.search(r"[\s/\\:]", index):
                         raise ValueError("文本/选项需要稳定 Index，不能以 cmd_ 开头或含空白、斜杠、冒号")
@@ -111,7 +116,7 @@ def build_main(factory, sheet, rows, old_blocks, ids):
     old_keys = {uid: text_key(b) for uid, b in previous.items()}
     new_keys = {b["id"]: text_key(b) for b in output if b["type"] in TEXT_TYPES}
     removed = sorted(old_keys.keys() - new_keys.keys())
-    if removed:
+    if removed and output_start is None:
         logger.warning("%s 删除或重编号后有 %d 个旧文本 ID 不再使用：%s。按表格生成，请复核配音和翻译",
                        sheet, len(removed), "、".join(removed[:5]))
     moved = {key for uid, key in new_keys.items() if old_keys.get(uid) != key}
@@ -119,14 +124,14 @@ def build_main(factory, sheet, rows, old_blocks, ids):
         uid = block["id"]
         if uid not in previous:
             continue
-        if old_keys[uid] != new_keys[uid] and (removed or old_keys[uid] in moved):
+        if old_keys[uid] != new_keys[uid] and ((removed and output_start is None) or old_keys[uid] in moved):
             logger.warning("%s 可能复用了旧编号，按表格生成，不继承旧配音和属性", ids[uid])
             continue
         output[i] = merge_text(previous[uid], block, ids[uid])
     return output
 
 
-def build_documents(config, translator, sheets, output_dir):
+def build_documents(config, translator, sheets, output_dir, *, output_start=None):
     resources = Resources(config.resources.project_root, translator)
     root = resources.root
     output = Path(output_dir).resolve()
@@ -175,11 +180,24 @@ def build_documents(config, translator, sheets, output_dir):
         main = next(f for f in chapter["fragments"] if f["name"] == "main")
         factory = BlockFactory(config.engine, resources)
         try:
-            main["blocks"] = build_main(factory, name, rows, main["blocks"], ids)
+            main["blocks"] = build_main(factory, name, rows, main["blocks"], ids, output_start=output_start)
         except ValueError as exc:
             raise ValueError(f"{book} / {exc}") from exc
         documents[filename] = chapter
     return documents
+
+
+def export_range(config, runtime, path, case, rows, row_column, target, output_manager):
+    if case.label:
+        raise ValueError("LetsGal 原生章节不支持测试标签，请移除 --with-label 或计划中的 label")
+    if "_excel_row" in rows.columns:
+        raise ValueError("工作表含保留列 _excel_row")
+    selected = [(path.name, case.sheet, rows.rename(columns={row_column: "_excel_row"}))]
+    documents = build_documents(config, runtime.translator, selected, target.parent,
+                                output_start=case.output_start_row)
+    chapter = next(iter(documents.values()))
+    _publish(config, {target.name: chapter}, target.parent, output_manager)
+    return len(next(f for f in chapter["fragments"] if f["name"] == "main")["blocks"])
 
 
 def export_chapters(config, runtime, selected_sheets, output, output_manager):
@@ -200,6 +218,10 @@ def export_chapters(config, runtime, selected_sheets, output, output_manager):
     if not sheets:
         raise ValueError("没有可生成的工作表")
     documents = build_documents(config, runtime.translator, sheets, output)
+    return _publish(config, documents, output, output_manager)
+
+
+def _publish(config, documents, output, output_manager):
     output.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=output) as staging:
         staged = []
