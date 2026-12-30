@@ -2,7 +2,7 @@
 
 本文档记录正式版本的主要功能变化。日期以版本完成或发布节点为准。
 
-## 0.11.0 - 待发布
+## 0.11.0 - 2026-12-30
 
 ### Agent 工具与团队协作
 
@@ -13,15 +13,16 @@
 
 ### 制作工具
 
+- 工具箱可复制现有模板，或用桌面 Excel 新建工作簿。Windows 下参数同步、Index 及批量填表改为 COM 写入副本，目标和非目标区域回读通过后才替换。同步未全部通过会返回失败，格式拦截报告补充差异位置及前后值。
 - 校正 Ren'Py 和 Naninovel 样表的参数、下拉和生成结果。修复镜头图层与文本框位置未输出的问题。LetsGal 示例参数可随默认参数表重复同步。
-- [LetsGal Studio 4](docs/letsgal-code-engine.md)：从演出表生成原生章节 JSON 副本，按 Index 保留文本 ID 和已有配音，支持提取资源参数候选表及导出代码视图 TXT。
+- [LetsGal Studio 4](docs/letsgal-code-engine.md)：从演出表生成原生章节 JSON 副本，支持提取资源参数候选表及导出代码视图 TXT。删除或重编号导致旧文本 ID 消失时警告并继续，疑似复用的编号不继承旧配音。
 - GUI 与命令行支持指定工作簿及工作表导出。增加独立音频数据源及 Windows GUI 启动器源码。
 - Ren'Py：按身位组合分层立绘与表情预设，支持独立转场、无参数转场、停顿覆盖及选项和跳转修正。
 - Naninovel：增加角色及背景姿势后缀、背景位置和预置屏幕特效；Utage：支持暂存与不显示立绘的对白。
 
 ### 升级说明
 
-完整环境请重新执行 `python -m pip install -r requirements.txt`。openpyxl 下限提高至 3.1。仅 Agent 写表需要 Windows 桌面 Excel 与 pywin32。旧项目先预览同步并确认 Git 未忽略指南；项目验收与正式发版另行完成。
+完整环境请重新执行 `python -m pip install -r requirements.txt`。openpyxl 下限提高至 3.1。Windows 上修改演出表需桌面 Excel 与 pywin32；只生成参数映射可用 `python update_param.py --mappings-only`。旧项目先预览同步并确认 Git 未忽略指南。
 
 ## 0.10.1 - 2026-08-14
 
